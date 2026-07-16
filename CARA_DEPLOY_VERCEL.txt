@@ -1,0 +1,30 @@
+B-ARCADE — PAKET VERCEL FLAT
+
+Semua file di folder ini harus tetap berada pada level yang sama.
+Tidak ada subfolder dan tidak ada folder di dalam folder.
+
+DEPLOY KE VERCEL
+1. Ekstrak ZIP ini.
+2. Pastikan index.html terlihat langsung di folder utama.
+3. Upload seluruh isi folder ke repository GitHub atau Vercel.
+4. Framework Preset: Other.
+5. Build Command: kosong.
+6. Output Directory: kosong.
+7. Install Command: kosong.
+8. Klik Deploy.
+
+FILE GAME
+- stan-accounting-rush.html
+- revocube.html
+- memory-deck-challenge.html
+- memory-challenge.html
+
+CATATAN
+Kode visual game diambil dari file asli dan dipertahankan sebagai halaman HTML mandiri.
+Font, ikon, audio, dan Three.js tertentu menggunakan CDN sehingga membutuhkan internet.
+
+PEMBARUAN NAVIGASI
+-------------------
+Keempat halaman game sekarang memiliki tombol mengambang “Menu Game”.
+Tombol ini selalu mengarah ke index.html, yaitu halaman utama pemilihan empat game.
+Pada layar ponsel, tombol berubah menjadi ikon rumah agar tidak menutupi area permainan.

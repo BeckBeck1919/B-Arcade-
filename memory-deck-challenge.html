@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Deck Challenge</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        /* --- Basic Settings & Background --- */
+        :root {
+            --card-red: #B71C1C;
+            --card-black: #1A1A1A;
+            --card-bg: #fdfaf5;
+            --line-color: rgba(0, 0, 0, 0.07);
+            --color-correct: #2E7D32;
+            --color-incorrect: #C62828;
+            --table-green-dark: #1a3a2a;
+            --table-green-light: #2a5a3a;
+            --text-light: #eceff1;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Prevent scroll on body level */
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: radial-gradient(circle, var(--table-green-light) 0%, var(--table-green-dark) 80%, #0a1a0a 100%);
+            color: var(--text-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* --- Main Container & Game Screens --- */
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            backface-visibility: hidden;
+            overflow-y: auto;
+        }
+
+        .screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        /* --- General UI --- */
+        .main-title {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2rem, 6vw, 3.5rem);
+            margin-bottom: 1.5rem;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        
+        .btn {
+            font-family: 'Roboto', sans-serif;
+            font-weight: 500;
+            padding: 0.75rem 1.5rem;
+            border: 2px solid var(--text-light);
+            background: transparent;
+            color: var(--text-light);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s, transform 0.2s;
+            font-size: 1rem;
+        }
+        
+        .btn:hover {
+            background-color: var(--text-light);
+            color: var(--table-green-dark);
+            transform: translateY(-2px);
+        }
+        
+        .btn.selected {
+            background-color: var(--text-light);
+            color: var(--table-green-dark);
+        }
+
+        .btn-large {
+            font-size: 1.2rem;
+            padding: 0.8rem 2.5rem;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* --- Start Screen --- */
+        #start-screen .options-group {
+            background: rgba(0,0,0,0.2);
+            padding: 1.5rem 2rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        #start-screen .options-group h2 {
+            font-family: 'Playfair Display', serif;
+            margin-bottom: 1rem;
+            text-align: center;
+            font-size: 1.5rem;
+        }
+
+        #start-screen .options-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        #start-screen .main-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        /* --- Play Screen (Memorize & Guess) --- */
+        #play-screen {
+            justify-content: flex-start;
+        }
+
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1000px;
+            padding: 0.75rem 1.5rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .hud-item { text-align: center; }
+        .hud-item .label { font-size: 0.8rem; opacity: 0.8; font-weight: 400; }
+        .hud-item .value { font-size: 1.4rem; font-weight: 700; }
+
+        .game-area {
+            width: 100%;
+            height: calc(100% - 150px); /* Adjust height to fit HUD and controls */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .grid-container {
+            display: grid;
+            gap: clamp(5px, 1vw, 10px);
+            width: 100%;
+            max-width: 1200px;
+            height: 100%;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+        
+        .grid-container.hidden {
+            display: none;
+        }
+
+        #memorize-grid.grid-10-cols {
+            grid-template-columns: repeat(10, 1fr);
+        }
+        #memorize-grid.grid-13-cols {
+            grid-template-columns: repeat(13, 1fr);
+        }
+
+        #guessing-grid {
+            grid-template-columns: repeat(13, 1fr);
+        }
+
+        #play-controls {
+            margin-top: 1rem;
+        }
+
+        /* --- New Card Design --- */
+        .card {
+            background-color: var(--card-bg);
+            background-image: linear-gradient(135deg, transparent 40%, var(--line-color) 50%, transparent 60%);
+            border-radius: clamp(6px, 1.2vw, 12px);
+            aspect-ratio: 2.5 / 3.5;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.3s ease;
+        }
+
+        #guessing-grid .card { cursor: pointer; }
+        #guessing-grid .card:hover { transform: scale(1.05); box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+
+        .card .value, .card .suit {
+            font-family: 'Playfair Display', serif;
+            position: absolute;
+            font-size: clamp(1rem, 2.8vw, 2rem);
+            line-height: 1;
+            font-weight: 700;
+            padding: clamp(6px, 1.5vw, 12px);
+            transition: color 0.3s ease;
+        }
+
+        .card .value { top: 0; left: 0; }
+        .card .suit { bottom: 0; right: 0; }
+
+        .card.heart .value, .card.heart .suit,
+        .card.diamond .value, .card.diamond .suit { color: var(--card-red); }
+
+        .card.spade .value, .card.spade .suit,
+        .card.club .value, .card.club .suit { color: var(--card-black); }
+
+        /* Card Status */
+        #guessing-grid .card.correct { background-color: var(--color-correct); background-image: none; }
+        #guessing-grid .card.incorrect { background-color: var(--color-incorrect); background-image: none; }
+        
+        #guessing-grid .card.correct .value, #guessing-grid .card.correct .suit, 
+        #guessing-grid .card.incorrect .value, #guessing-grid .card.incorrect .suit { color: white; }
+        
+        .penalty-flash .card:not(.correct) {
+            animation: flash-red 0.5s ease-out;
+        }
+        @keyframes flash-red {
+            0%, 100% { background-color: var(--card-bg); }
+            50% { background-color: var(--color-incorrect); }
+        }
+
+        /* --- Modal (Game Over & How to Play) --- */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: rgba(40, 90, 58, 0.8);
+            padding: 2rem 3rem;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 30px rgba(0,0,0,0.4);
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-content .main-title { font-size: 2.5rem; }
+        #final-stats { margin: 2rem 0; font-size: 1.2rem; }
+        #final-stats p { margin-bottom: 0.5rem; }
+        .modal-buttons { display: flex; gap: 1rem; justify-content: center; margin-top: 2rem;}
+
+        #how-to-play-content {
+            text-align: left;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        #how-to-play-content p, #how-to-play-content li {
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+        #how-to-play-content strong {
+            color: var(--text-light);
+            font-weight: 700;
+        }
+        #how-to-play-content ol {
+            margin-left: 20px;
+            margin-top: 0.5rem;
+        }
+        #how-to-play-content li {
+            margin-bottom: 10px;
+        }
+    </style>
+
+    <!-- Shared navigation back to the four-game hub -->
+    <style id="game-hub-navigation-style">
+        #game-hub-back {
+            all: unset;
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2147483000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 46px;
+            padding: 0 17px;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(4, 12, 28, 0.95), rgba(12, 37, 65, 0.95));
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 0 18px rgba(60, 224, 255, 0.22);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            letter-spacing: 0.02em !important;
+            text-decoration: none !important;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+        }
+
+        #game-hub-back,
+        #game-hub-back * {
+            box-sizing: border-box;
+        }
+
+        #game-hub-back svg {
+            width: 19px;
+            height: 19px;
+            flex: 0 0 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #game-hub-back:hover {
+            transform: translateY(-3px);
+            border-color: rgba(91, 229, 255, 0.9);
+            background: linear-gradient(135deg, rgba(4, 17, 37, 0.98), rgba(8, 65, 91, 0.98));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44), 0 0 24px rgba(60, 224, 255, 0.42);
+        }
+
+        #game-hub-back:focus-visible {
+            outline: 3px solid rgba(255, 215, 64, 0.96);
+            outline-offset: 4px;
+        }
+
+        #game-hub-back:active {
+            transform: translateY(0) scale(0.97);
+        }
+
+        @media (max-width: 768px) {
+            #game-hub-back {
+                right: 12px;
+                bottom: calc(10vh + 12px);
+                width: 48px;
+                min-width: 48px;
+                height: 48px;
+                min-height: 48px;
+                padding: 0;
+                border-radius: 50%;
+            }
+
+            #game-hub-back .game-hub-label {
+                position: absolute !important;
+                width: 1px !important;
+                height: 1px !important;
+                padding: 0 !important;
+                margin: -1px !important;
+                overflow: hidden !important;
+                clip: rect(0, 0, 0, 0) !important;
+                white-space: nowrap !important;
+                border: 0 !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #game-hub-back {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Persistent back button to the game-selection homepage -->
+    <a id="game-hub-back" href="index.html" aria-label="Kembali ke menu utama pemilihan game" title="Kembali ke menu utama pemilihan game">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 11.5 12 4l9 7.5"></path>
+            <path d="M5.5 10.5V21h13V10.5"></path>
+            <path d="M9.5 21v-6h5v6"></path>
+        </svg>
+        <span class="game-hub-label">Menu Game</span>
+    </a>
+
+    <div id="game-container">
+        <!-- Start Screen -->
+        <div id="start-screen" class="screen">
+            <h1 class="main-title">Memory Deck Challenge</h1>
+            <div class="options-group">
+                <h2>Select Mode</h2>
+                <div id="mode-select" class="options-buttons">
+                    <button class="btn selected" data-mode="Beginner">Beginner</button>
+                    <button class="btn" data-mode="Expert">Expert</button>
+                </div>
+            </div>
+            <div class="options-group">
+                <h2>Select Level</h2>
+                <div id="level-select" class="options-buttons">
+                    <button class="btn selected" data-level="1">1 (20 Cards)</button>
+                    <button class="btn" data-level="2">2 (30 Cards)</button>
+                    <button class="btn" data-level="3">3 (40 Cards)</button>
+                    <button class="btn" data-level="4">4 (52 Cards)</button>
+                </div>
+            </div>
+            <div class="main-buttons">
+                <button id="start-game-btn" class="btn btn-large">Start Game</button>
+                <button id="how-to-play-btn" class="btn">How to Play</button>
+            </div>
+        </div>
+
+        <!-- Play Screen -->
+        <div id="play-screen" class="screen hidden">
+            <div id="hud">
+                <div class="hud-item">
+                    <div class="label">HIGHEST SCORE</div>
+                    <div id="highest-score" class="value">0</div>
+                </div>
+                <div class="hud-item">
+                    <div class="label">ATTEMPTS</div>
+                    <div id="lives" class="value">❤️❤️❤️</div>
+                </div>
+                <div class="hud-item">
+                    <div class="label">TIME</div>
+                    <div id="timer" class="value">15:00</div>
+                </div>
+            </div>
+            <div class="game-area">
+                <div id="memorize-grid" class="grid-container"></div>
+                <div id="guessing-grid" class="grid-container hidden"></div>
+            </div>
+            <div id="play-controls">
+                <button id="try-answer-btn" class="btn btn-large">Try to Answer Now</button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="screen hidden modal-overlay">
+            <div class="modal-content">
+                <h2 id="game-over-title" class="main-title">Game Over</h2>
+                <div id="final-stats">
+                    <p>Highest Score: <span id="final-score">0</span></p>
+                    <p>Attempts Left: <span id="final-attempts">0</span></p>
+                    <p>Time Left: <span id="final-time">00:00</span></p>
+                </div>
+                <div id="game-over-buttons" class="modal-buttons">
+                    <button id="repeat-level-btn" class="btn">Repeat</button>
+                    <button id="next-level-btn" class="btn">Next Level</button>
+                    <button id="main-menu-btn" class="btn">Main Menu</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- How to Play Screen -->
+        <div id="how-to-play-screen" class="screen hidden modal-overlay">
+            <div class="modal-content">
+                <h2 class="main-title">How to Play</h2>
+                <div id="how-to-play-content">
+                    <p><strong>Objective:</strong> Memorize the sequence of cards shown and guess as many as you can correctly.</p>
+                    <br>
+                    <p><strong>Gameplay:</strong></p>
+                    <ol>
+                        <li>Select Mode and Level, then click 'Start Game'.</li>
+                        <li>The screen will display the cards you need to memorize. The timer will count down.</li>
+                        <li>Click the 'Try to Answer Now' button when you are ready. This action is one-way.</li>
+                        <li>Select cards from the full deck in the order you memorized.</li>
+                        <li>If you make a mistake, you will return to the memorization screen to try again. You have 3 attempts.</li>
+                    </ol>
+                    <br>
+                    <p><strong>Scoring:</strong> Your highest score is the largest number of cards you successfully guess in a row in a single attempt.</p>
+                </div>
+                <div class="modal-buttons">
+                    <button id="close-how-to-play-btn" class="btn">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const screens = {
+                start: document.getElementById('start-screen'),
+                play: document.getElementById('play-screen'),
+                gameOver: document.getElementById('game-over-screen'),
+                howToPlay: document.getElementById('how-to-play-screen'),
+            };
+            const modeSelect = document.getElementById('mode-select');
+            const levelSelect = document.getElementById('level-select');
+            const startGameBtn = document.getElementById('start-game-btn');
+            const howToPlayBtn = document.getElementById('how-to-play-btn');
+            const closeHowToPlayBtn = document.getElementById('close-how-to-play-btn');
+            const tryAnswerBtn = document.getElementById('try-answer-btn');
+            const memorizeGrid = document.getElementById('memorize-grid');
+            const guessingGrid = document.getElementById('guessing-grid');
+            const hudEl = document.getElementById('hud');
+            const playControls = document.getElementById('play-controls');
+            const hud = {
+                highestScore: document.getElementById('highest-score'),
+                lives: document.getElementById('lives'),
+                timer: document.getElementById('timer'),
+            };
+            const gameOverElements = {
+                title: document.getElementById('game-over-title'),
+                score: document.getElementById('final-score'),
+                attempts: document.getElementById('final-attempts'),
+                time: document.getElementById('final-time'),
+                repeatBtn: document.getElementById('repeat-level-btn'),
+                nextBtn: document.getElementById('next-level-btn'),
+                menuBtn: document.getElementById('main-menu-btn'),
+            };
+
+            // --- Game State ---
+            let state = {};
+
+            // --- Sound Effects ---
+            const sounds = {
+                correct: new Tone.Synth().toDestination(),
+                incorrect: new Tone.Synth().toDestination(),
+                click: new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.01, release: 0.2 } }).toDestination(),
+                win: new Tone.Synth().toDestination(),
+                lose: new Tone.Synth().toDestination(),
+                reveal: new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.2, sustain: 0.1, release: 0.2 } }).toDestination(),
+            };
+
+            const levelConfig = {
+                1: { cards: 20, time: { Beginner: 900, Expert: 450 } },
+                2: { cards: 30, time: { Beginner: 1800, Expert: 900 } },
+                3: { cards: 40, time: { Beginner: 2700, Expert: 1350 } },
+                4: { cards: 52, time: { Beginner: 3600, Expert: 1800 } },
+            };
+
+            function createDeck() {
+                const suits = { spade: '♠', heart: '♥', club: '♣', diamond: '♦' };
+                const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+                const deck = [];
+                for (const suitName in suits) {
+                    for (const value of values) {
+                        deck.push({ id: `${value}-${suitName}`, value, suitName, suitSymbol: suits[suitName] });
+                    }
+                }
+                return deck;
+            }
+
+            function createCardDOM(cardData) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.classList.add(cardData.suitName);
+                card.dataset.id = cardData.id;
+
+                const valueSpan = document.createElement('span');
+                valueSpan.className = 'value';
+                valueSpan.textContent = cardData.value;
+
+                const suitSpan = document.createElement('span');
+                suitSpan.className = 'suit';
+                suitSpan.textContent = cardData.suitSymbol;
+
+                card.appendChild(valueSpan);
+                card.appendChild(suitSpan);
+                return card;
+            }
+
+            function switchScreen(screenName) {
+                Object.values(screens).forEach(s => s.classList.add('hidden'));
+                screens[screenName].classList.remove('hidden');
+            }
+
+            function resetGameState() {
+                const mode = state.mode || 'Beginner';
+                const level = state.level || 1;
+                const config = levelConfig[level];
+                
+                state = {
+                    ...state,
+                    mode,
+                    level,
+                    cardCount: config.cards,
+                    timeLimit: config.time[mode],
+                    fullDeck: state.fullDeck || createDeck(),
+                    sequence: [],
+                    currentGuessIndex: 0,
+                    currentAttemptScore: 0,
+                    highestScore: 0,
+                    lives: 3,
+                    timerId: null,
+                    timeLeft: config.time[mode],
+                    isGuessing: false,
+                };
+            }
+
+            function init() {
+                resetGameState();
+                setupEventListeners();
+                switchScreen('start');
+            }
+
+            function setupEventListeners() {
+                modeSelect.addEventListener('click', (e) => handleOptionSelect(e, 'mode'));
+                levelSelect.addEventListener('click', (e) => handleOptionSelect(e, 'level'));
+                startGameBtn.addEventListener('click', startGame);
+                tryAnswerBtn.addEventListener('click', () => toggleGuessingMode(true));
+                
+                howToPlayBtn.addEventListener('click', () => screens.howToPlay.classList.remove('hidden'));
+                closeHowToPlayBtn.addEventListener('click', () => screens.howToPlay.classList.add('hidden'));
+
+                gameOverElements.repeatBtn.addEventListener('click', startGame);
+                gameOverElements.nextBtn.addEventListener('click', () => {
+                    if (state.level < 4) {
+                        state.level++;
+                        updateSelectionsUI();
+                        startGame();
+                    }
+                });
+                gameOverElements.menuBtn.addEventListener('click', () => {
+                    resetGameState();
+                    switchScreen('start');
+                });
+            }
+            
+            function handleOptionSelect(e, type) {
+                if (e.target.tagName === 'BUTTON') {
+                    const parent = e.target.parentElement;
+                    parent.querySelectorAll('.btn').forEach(btn => btn.classList.remove('selected'));
+                    e.target.classList.add('selected');
+                    state[type] = type === 'level' ? parseInt(e.target.dataset[type]) : e.target.dataset[type];
+                }
+            }
+
+            function updateSelectionsUI() {
+                modeSelect.querySelectorAll('.btn').forEach(btn => {
+                    btn.classList.toggle('selected', btn.dataset.mode === state.mode);
+                });
+                levelSelect.querySelectorAll('.btn').forEach(btn => {
+                    btn.classList.toggle('selected', parseInt(btn.dataset.level) === state.level);
+                });
+            }
+
+            function startGame() {
+                resetGameState();
+                state.sequence = [...state.fullDeck].sort(() => 0.5 - Math.random()).slice(0, state.cardCount);
+                
+                memorizeGrid.classList.remove('grid-10-cols', 'grid-13-cols');
+                if (state.level < 4) {
+                    memorizeGrid.classList.add('grid-10-cols');
+                } else {
+                    memorizeGrid.classList.add('grid-13-cols');
+                }
+
+                switchScreen('play');
+                renderMemorizeGrid();
+                updateHUD();
+                startTimer();
+                toggleGuessingMode(false);
+            }
+
+            function renderMemorizeGrid() {
+                memorizeGrid.innerHTML = '';
+                state.sequence.forEach(cardData => {
+                    memorizeGrid.appendChild(createCardDOM(cardData));
+                });
+            }
+
+            function renderGuessingGrid() {
+                guessingGrid.innerHTML = '';
+                state.fullDeck.forEach(cardData => {
+                    const cardDOM = createCardDOM(cardData);
+                    cardDOM.addEventListener('click', handleCardClick);
+                    guessingGrid.appendChild(cardDOM);
+                });
+            }
+            
+            function toggleGuessingMode(isGuessing) {
+                state.isGuessing = isGuessing;
+                if (isGuessing) {
+                    sounds.click.triggerAttackRelease("C4", "8n");
+                    renderGuessingGrid();
+                    memorizeGrid.classList.add('hidden');
+                    guessingGrid.classList.remove('hidden');
+                    tryAnswerBtn.classList.add('hidden');
+                } else {
+                    sounds.click.triggerAttackRelease("A3", "8n");
+                    guessingGrid.classList.add('hidden');
+                    memorizeGrid.classList.remove('hidden');
+                    tryAnswerBtn.classList.remove('hidden');
+                }
+            }
+
+            function handleCardClick(e) {
+                if (!state.isGuessing) return;
+                const clickedCard = e.currentTarget;
+                if (clickedCard.classList.contains('correct')) return;
+
+                const clickedCardId = clickedCard.dataset.id;
+                const correctCardId = state.sequence[state.currentGuessIndex].id;
+
+                if (clickedCardId === correctCardId) {
+                    sounds.correct.triggerAttackRelease("C5", "8n", Tone.now());
+                    clickedCard.classList.add('correct');
+                    state.currentAttemptScore++;
+                    state.currentGuessIndex++;
+                    
+                    if (state.currentAttemptScore > state.highestScore) {
+                        state.highestScore = state.currentAttemptScore;
+                        updateHUD();
+                    }
+
+                    if (state.currentGuessIndex === state.cardCount) {
+                        endGame(true); // Win
+                    }
+                } else {
+                    // Incorrect guess
+                    sounds.incorrect.triggerAttackRelease("A2", "4n", Tone.now());
+                    state.lives--;
+                    updateHUD();
+                    
+                    if (state.lives === 0) {
+                        endGame(false); // Game Over
+                        return;
+                    }
+                    
+                    // Reset for next attempt
+                    state.currentGuessIndex = 0;
+                    state.currentAttemptScore = 0;
+                    
+                    guessingGrid.classList.add('penalty-flash');
+                    setTimeout(() => {
+                        guessingGrid.classList.remove('penalty-flash');
+                        toggleGuessingMode(false); // Back to memorizing
+                    }, 600);
+                }
+            }
+            
+            function startTimer() {
+                clearInterval(state.timerId);
+                state.timerId = setInterval(() => {
+                    state.timeLeft--;
+                    updateHUD();
+                    if (state.timeLeft <= 0) {
+                        endGame(false);
+                    }
+                }, 1000);
+            }
+
+            function formatTime(seconds) {
+                if (seconds < 0) seconds = 0;
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+
+            function updateHUD() {
+                hud.highestScore.textContent = state.highestScore;
+                hud.lives.textContent = '❤️'.repeat(state.lives);
+                hud.timer.textContent = formatTime(state.timeLeft);
+            }
+            
+            function revealCorrectSequence() {
+                switchScreen('play');
+                memorizeGrid.classList.add('hidden');
+                guessingGrid.classList.remove('hidden');
+                hudEl.classList.add('hidden');
+                playControls.classList.add('hidden');
+                
+                renderGuessingGrid();
+                
+                const cardElements = guessingGrid.querySelectorAll('.card');
+                const cardMap = new Map();
+                cardElements.forEach(el => cardMap.set(el.dataset.id, el));
+
+                let delay = 0;
+                const revealNotes = ['C4', 'E4', 'G4', 'B4', 'C5'];
+                let noteIndex = 0;
+
+                state.sequence.forEach(cardInSequence => {
+                    setTimeout(() => {
+                        const cardToHighlight = cardMap.get(cardInSequence.id);
+                        if (cardToHighlight) {
+                            cardToHighlight.classList.add('correct');
+                            sounds.reveal.triggerAttackRelease(revealNotes[noteIndex % revealNotes.length], "8n", Tone.now() + 0.05);
+                            noteIndex++;
+                        }
+                    }, delay);
+                    delay += 1000;
+                });
+
+                setTimeout(() => {
+                    hudEl.classList.remove('hidden');
+                    playControls.classList.remove('hidden');
+                    switchScreen('gameOver');
+                }, delay + 1000);
+            }
+
+            function endGame(isWin) {
+                clearInterval(state.timerId);
+                
+                gameOverElements.score.textContent = state.highestScore;
+                gameOverElements.attempts.textContent = state.lives;
+                gameOverElements.time.textContent = formatTime(state.timeLeft);
+                gameOverElements.nextBtn.style.display = (isWin && state.level < 4) ? 'inline-block' : 'none';
+                
+                if (isWin) {
+                    sounds.win.triggerAttackRelease("G5", "2n", Tone.now());
+                    gameOverElements.title.textContent = "Congratulations, You Win!";
+                    switchScreen('gameOver');
+                } else {
+                    sounds.lose.triggerAttackRelease("C3", "1n", Tone.now());
+                    gameOverElements.title.textContent = "Game Over";
+                    revealCorrectSequence();
+                }
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
+

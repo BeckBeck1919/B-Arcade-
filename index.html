@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="B-Arcade menghadirkan empat permainan interaktif untuk melatih akuntansi, logika, matematika, dan daya ingat.">
+  <title>B-Arcade</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="grid-noise" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="B-Arcade">
+      <span class="brand-mark">B</span>
+      <span class="brand-copy"><strong>B-ARCADE</strong><small>INTERACTIVE GAME HUB</small></span>
+    </a>
+    <nav aria-label="Navigasi utama">
+      <a href="#games">Pilih Game</a>
+      <button class="nav-button" type="button" data-open-info>Info Game</button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> FOUR GAMES · ONE INTERACTIVE HUB</p>
+        <h1 id="hero-title">Empat tantangan untuk mengasah <em>cara berpikir yang berbeda.</em></h1>
+        <p class="hero-lead">Satu beranda yang menyatukan latihan akuntansi, memori visual, matematika, dan logika tiga dimensi. Pilih thumbnail permainan dan mulai langsung melalui browser.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#games">Lihat Pilihan Game <span aria-hidden="true">↘</span></a>
+          <button class="button button-secondary" type="button" data-open-info>Buka Info Game</button>
+        </div>
+      </div>
+      <div class="hero-panel" aria-label="Ringkasan koleksi">
+        <div class="hero-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="hero-stat hero-stat-main"><strong>04</strong><span>Original<br>Game Experiences</span></div>
+        <div class="hero-stat"><strong>1</strong><span>Integrated<br>Game Hub</span></div>
+        <div class="hero-stat"><strong>∞</strong><span>Practice,<br>Play, Improve</span></div>
+      </div>
+    </section>
+
+    <section id="games" class="games-section" aria-labelledby="games-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">SELECT YOUR CHALLENGE</p><h2 id="games-title">Pilih permainan melalui thumbnail.</h2></div>
+        <p>Setiap game dibuka sebagai halaman mandiri sehingga kode, ukuran, dan tampilan aslinya tetap dipertahankan.</p>
+      </div>
+
+      <div class="game-grid">
+        <a class="game-card cyan" href="stan-accounting-rush.html" aria-label="Mainkan STAN Accounting Rush">
+          <div class="game-visual"><img src="thumbnail-stan-accounting-rush.jpg" alt="Thumbnail STAN Accounting Rush"><span class="game-number">01</span><span class="play-orb" aria-hidden="true">▶</span></div>
+          <div class="game-content"><div class="game-meta"><span>ACCOUNTING ARCADE</span><span>Keyboard · Touch</span></div><h3>STAN Accounting Rush</h3><p>Tangkap akun yang sesuai dengan saldo normal dan kelompok laporan keuangan. Jaga combo, hindari bom, dan bertahan saat kecepatan meningkat.</p><div class="game-footer"><span class="chips"><b>Debit & Credit</b><b>Account Classification</b></span><span class="play-link">Mainkan <i>↗</i></span></div></div>
+        </a>
+
+        <a class="game-card gold" href="revocube.html" aria-label="Mainkan RevoCube">
+          <div class="game-visual"><img src="thumbnail-revocube.jpg" alt="Thumbnail RevoCube"><span class="game-number">02</span><span class="play-orb" aria-hidden="true">▶</span></div>
+          <div class="game-content"><div class="game-meta"><span>3D LOGIC CHALLENGE</span><span>Mouse · Touch</span></div><h3>RevoCube</h3><p>Amati kubus berputar, pahami angka atau pola huruf pada setiap sisi, kemudian tentukan jawaban paling akurat sebelum kesempatan berakhir.</p><div class="game-footer"><span class="chips"><b>Spatial Logic</b><b>Mental Math</b></span><span class="play-link">Mainkan <i>↗</i></span></div></div>
+        </a>
+
+        <a class="game-card green" href="memory-deck-challenge.html" aria-label="Mainkan Memory Deck Challenge">
+          <div class="game-visual"><img src="thumbnail-memory-deck-challenge.jpg" alt="Thumbnail Memory Deck Challenge"><span class="game-number">03</span><span class="play-orb" aria-hidden="true">▶</span></div>
+          <div class="game-content"><div class="game-meta"><span>VISUAL CARD RECALL</span><span>Mouse · Touch</span></div><h3>Memory Deck Challenge</h3><p>Hafalkan susunan kartu dalam batas waktu, lanjutkan ke tahap tebakan, dan ukur presisi memori visualmu pada beberapa level permainan.</p><div class="game-footer"><span class="chips"><b>Card Memory</b><b>Timed Recall</b></span><span class="play-link">Mainkan <i>↗</i></span></div></div>
+        </a>
+
+        <a class="game-card violet" href="memory-challenge.html" aria-label="Mainkan Memory Challenge">
+          <div class="game-visual"><img src="thumbnail-memory-challenge.jpg" alt="Thumbnail Memory Challenge"><span class="game-number">04</span><span class="play-orb" aria-hidden="true">▶</span></div>
+          <div class="game-content"><div class="game-meta"><span>3D MEMORY & MATH</span><span>Mouse · Touch</span></div><h3>Memory Challenge</h3><p>Hafalkan posisi nama atau soal matematika pada papan tiga dimensi, lalu pasangkan pilihan dengan kartu yang benar secara cepat dan presisi.</p><div class="game-footer"><span class="chips"><b>Position Memory</b><b>Math Mode</b></span><span class="play-link">Mainkan <i>↗</i></span></div></div>
+        </a>
+      </div>
+    </section>
+
+    <section id="info" class="about-section" aria-labelledby="about-title">
+      <div class="about-copy">
+        <p class="section-kicker">ABOUT B-ARCADE</p>
+        <h2 id="about-title">Satu pusat informasi untuk seluruh game.</h2>
+        <p>Informasi utama mengenai koleksi permainan dan identitas kreatornya dipusatkan di beranda ini. Dengan demikian, masing-masing halaman game dapat tetap fokus pada aturan, mode, dan pengalaman bermainnya.</p>
+      </div>
+      <div class="steps" aria-label="Alur penggunaan">
+        <article><span>01</span><div><h3>Pilih</h3><p>Klik thumbnail permainan yang ingin dijalankan.</p></div></article>
+        <article><span>02</span><div><h3>Atur</h3><p>Pilih mode, level, atau tingkat kesulitan yang tersedia.</p></div></article>
+        <article><span>03</span><div><h3>Mainkan</h3><p>Ikuti petunjuk permainan dan raih hasil terbaikmu.</p></div></article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="credit-mark">BN</div>
+    <div><p>Konsep permainan dikembangkan melalui proses prompt engineering, perancangan interaksi, dan penyempurnaan pengalaman pengguna oleh</p><h2>Beckham Napitupulu <span>— Prompt Engineer</span></h2></div>
+    <a href="#top" aria-label="Kembali ke atas">↑</a>
+  </footer>
+
+  <div class="modal-backdrop" data-info-modal hidden>
+    <section class="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <button class="modal-close" type="button" aria-label="Tutup informasi" data-close-info>×</button>
+      <p class="section-kicker">GAME INFORMATION</p>
+      <h2 id="info-title">Tentang B-Arcade</h2>
+      <p class="modal-intro">Koleksi ini menghadirkan empat permainan berbasis browser dengan fokus kemampuan yang berbeda. Seluruh game dapat dimainkan tanpa instalasi aplikasi tambahan.</p>
+      <div class="info-list">
+        <article><span>01</span><div><h3>STAN Accounting Rush</h3><p>Arcade edukatif untuk melatih klasifikasi akun berdasarkan debit, kredit, income statement, dan balance sheet.</p></div></article>
+        <article><span>02</span><div><h3>RevoCube</h3><p>Tantangan objek tiga dimensi yang melatih pengamatan spasial, kalkulasi mental, dan pengambilan keputusan.</p></div></article>
+        <article><span>03</span><div><h3>Memory Deck Challenge</h3><p>Permainan kartu untuk menguji daya ingat visual, ketelitian, dan konsistensi di bawah batas waktu.</p></div></article>
+        <article><span>04</span><div><h3>Memory Challenge</h3><p>Permainan memori tiga dimensi yang menggabungkan posisi, nama, dan operasi matematika.</p></div></article>
+      </div>
+      <div class="modal-note"><strong>Pengalaman terbaik:</strong> gunakan perangkat dalam orientasi landscape. Font, ikon, musik, dan pustaka 3D tertentu dimuat melalui CDN sehingga memerlukan koneksi internet.</div>
+      <div class="modal-credit"><span>CONCEPT DEVELOPMENT & PROMPT ENGINEERING</span><strong>Beckham Napitupulu</strong></div>
+    </section>
+  </div>
+</body>
+</html>

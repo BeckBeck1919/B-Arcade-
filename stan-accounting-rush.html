@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>STAN Accounting Rush</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- Font Awesome for play/pause and music icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <style>
+        /* CSS Reset and Basic Setup */
+        :root {
+            --primary-bg: #1a2238;
+            --neon-cyan: #4cffde;
+            --neon-pink: #f00c8b;
+            --neon-gold: #ffdf00;
+            --white: #f4f4f4;
+            /* Responsive player size using viewport units */
+            --player-width: 25vw; /* Player width is 25% of viewport width */
+            --player-height: 3.5vh; /* Player height is 3.5% of viewport height */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: var(--primary-bg);
+            color: var(--white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Particle Background */
+        #particle-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background-color: var(--white);
+            border-radius: 50%;
+            opacity: 0.2;
+            animation: move-particles linear infinite;
+        }
+
+        @keyframes move-particles {
+            from {
+                transform: translateY(0);
+            }
+            to {
+                transform: translateY(100vh);
+            }
+        }
+
+        /* Game Container */
+        #game-container {
+            width: 100vw; /* Make it fill the entire viewport width */
+            height: 100vh; /* Make it fill the entire viewport height */
+            background-color: rgba(26, 34, 56, 0.8);
+            border: 2px solid var(--neon-cyan);
+            box-shadow: 0 0 15px var(--neon-cyan), 0 0 30px var(--neon-cyan) inset;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+
+            /* Responsive adjustments for smaller screens */
+            @media (max-width: 600px) {
+                border: none; /* Remove border for a seamless look on small screens */
+                box-shadow: none; /* Remove box-shadow for a seamless look on small screens */
+            }
+        }
+        
+        /* Utility Class */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Main Menu Screen */
+        #main-menu {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            /* Adjust padding for better use of space on mobile */
+            padding: 5vmin; /* Use vmin for responsive padding */
+            height: 100%;
+            width: 100%; /* Ensure it fills parent's width */
+        }
+
+        #main-menu h1 {
+            font-size: 6vmin; /* Scale title with viewport */
+            color: var(--neon-cyan);
+            margin-bottom: 4vmin; /* Adjust margin for mobile */
+            line-height: 1.2;
+            /* Glowing effect for title with darker border */
+            animation: glowing-text 1.5s ease-in-out infinite alternate; 
+        }
+
+        /* Keyframes for glowing effect */
+        @keyframes glowing-text {
+            0% {
+                text-shadow: -1px -1px 0px #003333, 1px -1px 0px #003333, -1px 1px 0px #003333, 1px 1px 0px #003333, /* Darker border */
+                             0 0 5px var(--neon-cyan), 0 0 10px var(--neon-cyan), 0 0 15px var(--neon-cyan); /* Cyan glow */
+            }
+            100% {
+                text-shadow: -1px -1px 0px #003333, 1px -1px 0px #003333, -1px 1px 0px #003333, 1px 1px 0px #003333, /* Darker border */
+                             0 0 15px var(--neon-cyan), 0 0 25px var(--neon-cyan), 0 0 40px var(--neon-cyan); /* Stronger cyan glow */
+            }
+        }
+
+        #mode-selection {
+            margin-bottom: 5vmin; /* Adjust margin for mobile */
+            width: 90%; /* Use more available width */
+            max-width: 450px; /* Still limit on wider screens, but more generous */
+            
+            /* Horizontal layout for game modes */
+            display: flex;
+            flex-wrap: wrap; /* Allow items to wrap to the next line */
+            justify-content: center; /* Center items horizontally */
+            gap: 3vmin; /* Space between mode options */
+        }
+        #mode-selection h2 {
+            margin-bottom: 3vmin; /* Adjust margin for mobile */
+            font-size: 3.5vmin; /* Scale with viewport, slightly larger */
+            width: 100%; /* Ensure heading takes full width in flex container */
+        }
+
+        .mode-option {
+            margin-bottom: 1vmin; /* Adjust margin for mobile */
+            font-size: 2.5vmin; /* Scale with viewport */
+            /* Calculate width to fit two items per row with gap */
+            width: calc(50% - 1.5vmin); /* 50% width minus half of the gap for two columns */
+        }
+
+        .mode-option label {
+            padding: 2.5vmin 3vmin; /* Responsive padding */
+            border: 2px solid var(--neon-pink);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex; /* Use flex to center content vertically */
+            align-items: center; /* Center content vertically */
+            justify-content: center; /* Center content horizontally */
+            text-align: center; /* Ensure text is centered */
+            min-height: 10vmin; /* Increased min-height for consistent button size, allowing more wrapped text */
+        }
+
+        .mode-option input:checked + label {
+            background-color: var(--neon-pink);
+            color: var(--primary-bg);
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        #start-game-btn {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 3.5vmin; /* Scale with viewport, slightly larger */
+            padding: 3vmin 6vmin; /* Responsive padding */
+            background-color: var(--neon-cyan);
+            color: var(--primary-bg);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-cyan);
+            transition: all 0.3s ease;
+            width: 80%; /* Make button wider */
+            max-width: 350px; /* Limit on larger screens */
+        }
+
+        #start-game-btn:disabled {
+            background-color: #555;
+            color: #999;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        #start-game-btn:not(:disabled):hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+        
+        .menu-icons {
+            position: absolute;
+            top: 2vmin; /* Responsive top position */
+            right: 2vmin; /* Responsive right position */
+            display: flex;
+            flex-direction: column; /* Arrange icons vertically */
+            align-items: flex-end; /* Align all items to the right */
+            gap: 1vmin; /* Responsive gap */
+        }
+        
+        .menu-icon {
+            font-size: 4.5vmin; /* Scale with viewport, slightly larger */
+            cursor: pointer;
+            color: var(--white);
+            transition: color 0.3s ease;
+            margin: 0;
+            padding: 0;
+            line-height: 1; /* Helps vertical alignment for font icons */
+        }
+        
+        .menu-icon:hover {
+            color: var(--neon-cyan);
+        }
+
+        /* Game Screen */
+        #game-screen {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3vmin; /* Responsive padding */
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0));
+            position: relative;
+            z-index: 10;
+            font-size: 2.5vmin; /* Scale HUD with viewport */
+        }
+
+        #hud-left, #hud-center, #hud-right {
+            flex: 1;
+        }
+        #hud-center {
+            text-align: center;
+        }
+        #hud-right {
+            text-align: right;
+        }
+        
+        #menu-btn {
+            background: none;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            font-family: 'Press Start 2P', cursive;
+            padding: 1.5vmin 2.5vmin; /* Responsive padding */
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 2vmin; /* Responsive font size */
+        }
+
+        #instruction-bar {
+            position: absolute;
+            top: 8vmin; /* Scale with viewport */
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.5);
+            padding: 1.5vmin 3vmin; /* Responsive padding */
+            border-radius: 5px;
+            font-size: 2.5vmin; /* Scale instruction bar with viewport */
+            text-align: center;
+            width: 90%;
+            min-height: 20px; /* To prevent layout shift */
+        }
+
+        #player {
+            position: absolute;
+            width: var(--player-width); /* Now scales with viewport */
+            height: var(--player-height); /* Now scales with viewport */
+            bottom: 5vh; /* Make bottom position relative as well */
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--neon-cyan);
+            border-radius: 8px;
+            box-shadow: 0 0 10px var(--neon-cyan), 0 0 20px var(--neon-cyan);
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        
+        #player-text-container {
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        #player-text {
+            color: var(--primary-bg);
+            font-size: 1.8vmin; /* Scale with viewport */
+            display: inline-block;
+            animation: scroll-text 10s linear infinite;
+        }
+        
+        @keyframes scroll-text {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        .item {
+            position: absolute;
+            padding: 0.8vmin; /* Scale padding with viewport */
+            border-radius: 6px;
+            text-align: center;
+            font-size: 1.8vmin; /* Scale with smaller of viewport width/height, good for text in games */
+            line-height: 1.3;
+            color: var(--white);
+            display: inline-block; /* So the element width matches content */
+        }
+
+        .account-block {
+            background-color: var(--neon-pink);
+            box-shadow: 0 0 8px var(--neon-pink), 0 0 15px var(--neon-pink);
+        }
+
+        .bonus-star {
+            background-color: transparent;
+            font-size: 4vmin; /* Scale star size with viewport */
+            color: var(--neon-gold);
+            text-shadow: 0 0 10px var(--neon-gold), 0 0 20px var(--neon-gold);
+            animation: twinkle 1s infinite;
+        }
+        
+        @keyframes twinkle {
+            50% { opacity: 0.7; }
+        }
+
+        .bomb {
+            background-color: transparent;
+            font-size: 4vmin; /* Scale bomb size with viewport */
+        }
+        
+        /* Mobile Controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 8vh; /* Use vh for responsive height */
+            display: none; /* Hidden by default, shown via JS */
+            z-index: 20;
+        }
+        
+        #mobile-controls button {
+            width: 50%;
+            height: 100%;
+            background-color: rgba(76, 255, 222, 0.2);
+            border: none;
+            color: var(--white);
+            font-family: 'Press Start 2P', cursive;
+            font-size: 4vmin; /* Scale with viewport */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #mobile-controls button:active {
+            background-color: rgba(76, 255, 222, 0.4);
+        }
+
+        #left-btn { float: left; border-right: 1px solid var(--neon-cyan); }
+        #right-btn { float: right; }
+
+        /* Modal Screens */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background-color: var(--primary-bg);
+            padding: 4vmin; /* Scale padding */
+            border-radius: 10px;
+            border: 2px solid var(--neon-cyan);
+            box-shadow: 0 0 20px var(--neon-cyan);
+            text-align: center;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal-content h2 {
+            color: var(--neon-cyan);
+            margin-bottom: 3vmin; /* Scale margin */
+            font-size: 4vmin; /* Scale with viewport */
+        }
+        
+        .modal-content p, .modal-content ul {
+            text-align: left;
+            line-height: 1.8;
+            font-size: 2vmin; /* Scale with viewport */
+            margin-bottom: 2vmin; /* Scale margin */
+        }
+        
+         .modal-content ul {
+            list-style-position: inside;
+            padding-left: 0;
+        }
+
+        .modal-content button {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 3vmin; /* Scale with viewport */
+            padding: 3vmin 6vmin; /* Scale padding */
+            margin-top: 3vmin; /* Scale margin */
+            background-color: var(--neon-pink);
+            color: var(--white);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-pink);
+            transition: all 0.3s ease;
+            display: block;
+            width: 100%;
+            margin-bottom: 2vmin; /* Scale margin */
+        }
+
+        .modal-content button:hover { transform: scale(1.05); }
+        #about-content p { text-align: center; }
+
+        /* Music Player UI */
+        .music-player {
+            position: absolute;
+            top: 12vh; /* Use vh for responsive vertical positioning */
+            right: 2vmin; /* Align with other menu icons using vmin */
+            background-color: rgba(26, 34, 56, 0.95);
+            border: 1px solid var(--neon-cyan);
+            border-radius: 8px;
+            padding: 2vmin; /* Responsive padding */
+            display: flex;
+            flex-direction: column;
+            gap: 1vmin; /* Responsive gap */
+            z-index: 50;
+            font-size: 1.8vmin; /* Scale with viewport */
+            max-width: 35vmin; /* Make max width responsive, a bit wider for content */
+            box-shadow: 0 0 8px var(--neon-cyan);
+            transform-origin: top right;
+            transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+            transform: scale(0.8);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .music-player.is-visible {
+            display: flex;
+            transform: scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .music-player label {
+            margin-bottom: 0;
+            color: var(--neon-cyan);
+            font-size: 1.5vmin; /* Scale with viewport */
+        }
+
+        .music-player select, .music-player input[type="range"], .music-player button {
+            font-family: 'Press Start 2P', cursive;
+            background-color: var(--primary-bg);
+            color: var(--white);
+            border: 1px solid var(--neon-pink);
+            border-radius: 5px;
+            padding: 1vmin; /* Scale padding */
+            transition: all 0.2s ease;
+        }
+
+        .music-player select:focus, .music-player input[type="range"]:focus, .music-player button:focus {
+            outline: none;
+            box-shadow: 0 0 5px var(--neon-pink);
+        }
+
+        .music-player button {
+            cursor: pointer;
+            background-color: var(--neon-pink);
+        }
+        .music-player button:hover {
+            background-color: #d10072;
+        }
+        
+        #current-track-info {
+            font-size: 1.5vmin; /* Scale with viewport */
+            color: var(--white);
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #music-autoplay-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            padding: 4vmin; /* Scale padding */
+            border: 2px solid var(--neon-gold);
+            border-radius: 10px;
+            color: var(--neon-gold);
+            font-size: 3vmin; /* Scale with viewport */
+            text-align: center;
+            z-index: 101;
+            cursor: pointer;
+        }
+
+        /* Close button for music player */
+        #music-player-close-btn {
+            position: absolute;
+            top: 0.5vmin;
+            right: 0.5vmin;
+            font-size: 3vmin; /* Scale with viewport */
+            color: var(--white);
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0.5vmin;
+            line-height: 1;
+            z-index: 10; /* Ensure it's above content in modal */
+            transition: color 0.2s ease;
+        }
+        #music-player-close-btn:hover {
+            color: var(--neon-pink);
+        }
+    </style>
+
+    <!-- Shared navigation back to the four-game hub -->
+    <style id="game-hub-navigation-style">
+        #game-hub-back {
+            all: unset;
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2147483000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 46px;
+            padding: 0 17px;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(4, 12, 28, 0.95), rgba(12, 37, 65, 0.95));
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 0 18px rgba(60, 224, 255, 0.22);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            letter-spacing: 0.02em !important;
+            text-decoration: none !important;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+        }
+
+        #game-hub-back,
+        #game-hub-back * {
+            box-sizing: border-box;
+        }
+
+        #game-hub-back svg {
+            width: 19px;
+            height: 19px;
+            flex: 0 0 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #game-hub-back:hover {
+            transform: translateY(-3px);
+            border-color: rgba(91, 229, 255, 0.9);
+            background: linear-gradient(135deg, rgba(4, 17, 37, 0.98), rgba(8, 65, 91, 0.98));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44), 0 0 24px rgba(60, 224, 255, 0.42);
+        }
+
+        #game-hub-back:focus-visible {
+            outline: 3px solid rgba(255, 215, 64, 0.96);
+            outline-offset: 4px;
+        }
+
+        #game-hub-back:active {
+            transform: translateY(0) scale(0.97);
+        }
+
+        @media (max-width: 768px) {
+            #game-hub-back {
+                right: 12px;
+                bottom: calc(10vh + 12px);
+                width: 48px;
+                min-width: 48px;
+                height: 48px;
+                min-height: 48px;
+                padding: 0;
+                border-radius: 50%;
+            }
+
+            #game-hub-back .game-hub-label {
+                position: absolute !important;
+                width: 1px !important;
+                height: 1px !important;
+                padding: 0 !important;
+                margin: -1px !important;
+                overflow: hidden !important;
+                clip: rect(0, 0, 0, 0) !important;
+                white-space: nowrap !important;
+                border: 0 !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #game-hub-back {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Persistent back button to the game-selection homepage -->
+    <a id="game-hub-back" href="index.html" aria-label="Kembali ke menu utama pemilihan game" title="Kembali ke menu utama pemilihan game">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 11.5 12 4l9 7.5"></path>
+            <path d="M5.5 10.5V21h13V10.5"></path>
+            <path d="M9.5 21v-6h5v6"></path>
+        </svg>
+        <span class="game-hub-label">Menu Game</span>
+    </a>
+
+    <div id="particle-container"></div>
+    <div id="game-container">
+
+        <!-- Music Player UI -->
+        <!-- Music player positioned absolutely, its visibility will be toggled -->
+        <div class="music-player">
+            <button id="music-player-close-btn"><i class="fas fa-times"></i></button> <!-- Close button -->
+            <label for="music-selector">Background Music</label>
+            <select id="music-selector"></select>
+            <div id="current-track-info">No Music</div>
+            <input type="range" id="volume-slider" min="0" max="100" value="50"> <!-- Default volume 50% -->
+            <button id="play-pause-btn"><i class="fas fa-play"></i></button>
+        </div>
+
+        <!-- Autoplay Message (Hidden by default) -->
+        <div id="music-autoplay-message" class="hidden">
+            Click anywhere to enable music
+        </div>
+
+        <!-- Main Menu -->
+        <div id="main-menu">
+            <h1>STAN<br>ACCOUNTING<br>RUSH</h1>
+            <div id="mode-selection">
+                <h2>Select Game Mode:</h2>
+                <div class="mode-option">
+                    <input type="radio" id="mode-debit" name="game-mode" value="DEBIT">
+                    <label for="mode-debit">Catch DEBIT</label>
+                </div>
+                <div class="mode-option">
+                    <input type="radio" id="mode-credit" name="game-mode" value="CREDIT">
+                    <label for="mode-credit">Catch CREDIT</label>
+                </div>
+                <div class="mode-option">
+                    <input type="radio" id="mode-is" name="game-mode" value="INCOME_STATEMENT">
+                    <label for="mode-is">Catch Income Statement</label>
+                </div>
+                <div class="mode-option">
+                    <input type="radio" id="mode-bs" name="game-mode" value="BALANCE_SHEET">
+                    <label for="mode-bs">Catch Balance Sheet</label>
+                </div>
+                <div class="mode-option">
+                    <input type="radio" id="mode-mix" name="game-mode" value="MIX">
+                    <label for="mode-mix">Catch MIX</label>
+                </div>
+            </div>
+            <button id="start-game-btn" disabled>Start Game</button>
+            <div class="menu-icons">
+                <span id="how-to-play-icon" class="menu-icon">?</span>
+                <span id="about-icon" class="menu-icon">i</span>
+                <!-- New music icon to open music controls -->
+                <span id="music-toggle-icon" class="menu-icon"><i class="fas fa-music"></i></span>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden">
+            <div id="hud">
+                <div id="hud-left">
+                    <div id="level">Level: 1</div>
+                </div>
+                <div id="hud-center">
+                    <div id="score">Score: 15</div>
+                    <div id="combo">Combo: 0</div>
+                </div>
+                <div id="hud-right">
+                    <button id="menu-btn">Menu</button>
+                </div>
+            </div>
+            <div id="instruction-bar"></div>
+            <div id="player">
+                <div id="player-text-container">
+                    <span id="player-text">STAN ACCOUNTING RUSH --- STAN ACCOUNTING RUSH ---&nbsp;</span>
+                </div>
+            </div>
+            <div id="mobile-controls">
+                <button id="left-btn">&lt;</button>
+                <button id="right-btn">&gt;</button>
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <div id="game-over-modal" class="modal hidden">
+            <div class="modal-content">
+                <!-- Removed close button for Game Over modal -->
+                <h2 id="game-over-title">Game Over!</h2>
+                <p id="final-score">Final Score: 0</p>
+                <p id="final-stats">Stats:</p>
+                <p id="correct-catches">Correct Catches: 0</p>
+                <p id="wrong-catches">Wrong Catches: 0</p>
+                <p id="max-combo">Highest Combo: 0</p>
+                <button id="restart-btn">Play Again</button>
+            </div>
+        </div>
+        
+        <div id="pause-modal" class="modal hidden">
+            <div class="modal-content">
+                <button class="close-modal-btn" data-modal="pause-modal"><i class="fas fa-times"></i></button> <!-- Close button -->
+                <h2>Paused</h2>
+                <button id="resume-btn">Resume</button>
+                <button id="restart-pause-btn">Restart</button>
+                <button id="home-btn">Main Menu</button>
+            </div>
+        </div>
+
+        <div id="how-to-play-modal" class="modal hidden">
+             <div class="modal-content">
+                <h2 style="margin-top: 0.5vmin;">How to Play</h2> <!-- Adjust margin to compensate for removed button -->
+                <p><strong>Goal:</strong> Survive as long as possible by catching the correct items!</p>
+                <p><strong>Scoring:</strong></p>
+                <ul>
+                    <li>Start with 15 points.</li>
+                    <li><strong>Correct Catch:</strong> +4 points + Combo bonus.</li>
+                    <li><strong>Wrong Catch:</strong> -3 points. Combo resets.</li>
+                    <li><strong>Miss Correct Item:</strong> -1 point. Combo resets.</li>
+                    <li><strong>Catch a Star (★):</strong> +1 point (does NOT reset consecutive errors).</li>
+                    <li><strong>Catch a Bomb (💣):</strong> -5 points.</li>
+                </ul>
+                <p><strong>Game Over:</strong> Score reaches 0 OR 3 consecutive wrong catches (catching wrong item or bomb).</p>
+                 <p><strong>MIX Mode:</strong> The catch instruction changes randomly every minute!</p>
+                <p><strong>Difficulty Progression:</strong></p>
+                <ul>
+                    <li>Level up every 100 points.</li>
+                    <li><strong>Lvl 2:</strong> Bombs appear. Speeds increase.</li>
+                    <li><strong>Lvl 3:</strong> Catcher shrinks. Speeds increase again.</li>
+                    <li><strong>Lvl 4:</strong> Item fall speed becomes random.</li>
+                    <li><strong>Lvl 5+:</strong> Item spawn rate increases drastically.</li>
+                </ul>
+                <button id="close-how-to-play-btn">Got It!</button>
+            </div>
+        </div>
+
+        <div id="about-modal" class="modal hidden">
+            <div class="modal-content" id="about-content">
+                <h2 style="margin-top: 0.5vmin;">About The Game</h2> <!-- Adjust margin to compensate for removed button -->
+                <p>"STAN ACCOUNTING RUSH" was born from the creative vision of its developers, <strong>Beckham Napitupulu & Surya Bintang Kencana</strong>.</p>
+                <p>Their ambition was to transform accounting education into an engaging, fast-paced arcade experience. By leveraging AI for brainstorming and refining mechanics, they crafted this unique tool for learning and fun.</p>
+                <button id="close-about-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- DOM ELEMENTS ---
+        const gameContainer = document.getElementById('game-container');
+        const mainMenu = document.getElementById('main-menu');
+        const gameScreen = document.getElementById('game-screen');
+        const player = document.getElementById('player');
+        const scoreDisplay = document.getElementById('score');
+        const levelDisplay = document.getElementById('level');
+        const comboDisplay = document.getElementById('combo');
+        const instructionBar = document.getElementById('instruction-bar');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const modeRadios = document.querySelectorAll('input[name="game-mode"]');
+        const mobileControls = document.getElementById('mobile-controls');
+        const leftBtn = document.getElementById('left-btn');
+        const rightBtn = document.getElementById('right-btn');
+        
+        // Modals & Buttons
+        const gameOverModal = document.getElementById('game-over-modal');
+        const howToPlayModal = document.getElementById('how-to-play-modal');
+        const aboutModal = document.getElementById('about-modal');
+        const pauseModal = document.getElementById('pause-modal');
+        const menuBtn = document.getElementById('menu-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const restartPauseBtn = document.getElementById('restart-pause-btn');
+        const homeBtn = document.getElementById('home-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const howToPlayIcon = document.getElementById('how-to-play-icon');
+        const aboutIcon = document.getElementById('about-icon');
+        const closeHowToPlayBtn = document.getElementById('close-how-to-play-btn');
+        const closeAboutBtn = document.getElementById('close-about-btn');
+        
+        // Game Over Stats
+        const finalScoreDisplay = document.getElementById('final-score');
+        const correctCatchesDisplay = document.getElementById('correct-catches');
+        const wrongCatchesDisplay = document.getElementById('wrong-catches'); 
+        const maxComboDisplay = document.getElementById('max-combo');
+
+        // --- MUSIC PLAYER DOM ELEMENTS ---
+        const musicSelector = document.getElementById('music-selector');
+        const volumeSlider = document.getElementById('volume-slider');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const currentTrackInfo = document.getElementById('current-track-info');
+        const musicAutoplayMessage = document.getElementById('music-autoplay-message');
+        const musicToggleIcon = document.getElementById('music-toggle-icon'); // New music icon
+        const musicPlayer = document.querySelector('.music-player'); // Music player container div
+        const musicPlayerCloseBtn = document.getElementById('music-player-close-btn'); // New close button for music player
+
+        // --- ACCOUNTING DATA ---
+        const accounts = [
+            { "name": "Cash", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Accounts Receivable", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Inventory", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Prepaid Rent", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Prepaid Insurance", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Office Supplies", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Land", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Building", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Equipment", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Vehicles", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Furniture", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Accumulated Depreciation", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Accounts Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Notes Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Salaries Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Interest Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Unearned Revenue", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Dividends Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Income Tax Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Common Stock", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Preferred Stock", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Additional Paid-in Capital", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Retained Earnings", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Treasury Stock", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Dividends", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Sales Revenue", "normal_balance": "CREDIT", "statement": "INCOME_STATEMENT" }, { "name": "Service Revenue", "normal_balance": "CREDIT", "statement": "INCOME_STATEMENT" }, { "name": "Interest Revenue", "normal_balance": "CREDIT", "statement": "INCOME_STATEMENT" }, { "name": "Gain on Sale of Asset", "normal_balance": "CREDIT", "statement": "INCOME_STATEMENT" }, { "name": "Unrealized Gain", "normal_balance": "CREDIT", "statement": "INCOME_STATEMENT" }, { "name": "Cost of Goods Sold", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Salaries Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Rent Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Utilities Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Insurance Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Depreciation Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Amortization Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Interest Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Income Tax Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Advertising Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Delivery Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Bad Debt Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Supplies Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Repair and Maintenance Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Miscellaneous Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Legal Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Professional Fees", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Bank Fees", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Commission Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Travel Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Office Expense", "normal_balance": "DEBIT", "statement": "INCOME_STATEMENT" }, { "name": "Patent", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Copyright", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Trademark", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Franchise", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Goodwill", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Investment in Bonds", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Investment in Stocks", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Bonds Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Mortgage Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Deferred Tax Liability", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Wages Payable", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }, { "name": "Sinking Fund", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Petty Cash", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Deposits in Transit", "normal_balance": "DEBIT", "statement": "BALANCE_SHEET" }, { "name": "Bank Overdraft", "normal_balance": "CREDIT", "statement": "BALANCE_SHEET" }
+        ];
+
+        // --- GAME STATE & CONFIG ---
+        let state = {};
+        const config = {
+            basePlayerSpeed: 8,
+            baseItemSpeed: 2,
+            baseItemSpawnInterval: 2000,
+            initialScore: 15,
+            pointsPerLevel: 100,
+            laneCount: 5,
+        };
+        const mixModeInstructions = ['DEBIT', 'CREDIT', 'INCOME_STATEMENT', 'BALANCE_SHEET'];
+        const modeDisplayNames = {
+            'DEBIT': 'Catch DEBIT Accounts',
+            'CREDIT': 'Catch CREDIT Accounts',
+            'INCOME_STATEMENT': 'Catch Income Statement Accounts',
+            'BALANCE_SHEET': 'Catch Balance Sheet Accounts',
+            'MIX': 'MIX Mode Active!'
+        };
+        
+        // --- AUDIO ENGINE (Game SFX - using Tone.js) ---
+        let sfx = {}; // Object for sound effects
+        let bgMusicSynth; // Synth for game background music (from Tone.js, stopped/resumed on pause/resume)
+        let bgMusicSequence; // Sequence for music background for game
+
+        // --- MUSIC PLAYER (Background Music - using HTML Audio API) ---
+        const playlist = [
+            { name: "Lo-fi Study Beat", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }, // Placeholder URL
+            { name: "Ambient Piano Flow", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" }, // Placeholder URL
+            { name: "Soft Guitar Melodies", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" }  // Placeholder URL
+        ];
+        let currentAudio = null;
+        let currentTrackIndex = 0;
+        let isMusicPlaying = false;
+        let hasUserInteractedForMusic = false; // Flag to track user interaction
+
+        // --- GAME LOOP ANIMATION FRAME ID ---
+        let animationFrameId; // Declared once here
+
+        // --- FUNCTION DECLARATIONS (All functions are declared here for proper hoisting) ---
+
+        // Helper Functions
+        function isMobile() { return /Mobi|Android/i.test(navigator.userAgent); }
+
+        function resetGameState() {
+            if (state.mixModeTimer) clearInterval(state.mixModeTimer);
+            state.items?.forEach(item => item.element.remove());
+
+            state = {
+                score: config.initialScore,
+                level: 1, combo: 0, maxCombo: 0,
+                correctCatches: 0, wrongCatches: 0, consecutiveErrors: 0,
+                gameMode: state.gameMode || '',
+                isPlaying: false, isPaused: false,
+                playerX: gameContainer.clientWidth / 2,
+                playerSpeed: config.basePlayerSpeed,
+                moveLeft: false, moveRight: false,
+                items: [], lanes: new Array(config.laneCount).fill(false),
+                lastSpawnTime: 0,
+                itemSpeed: config.baseItemSpeed, itemInterval: config.baseItemSpawnInterval,
+                itemCounter: 0,
+                mixModeTimer: null,
+                currentMixInstruction: '',
+            };
+            player.style.width = `var(--player-width)`;
+        }
+        
+        function updateHUD() {
+            scoreDisplay.textContent = `Score: ${state.score}`;
+            levelDisplay.textContent = `Level: ${state.level}`;
+            comboDisplay.textContent = `Combo: ${state.combo}`;
+        }
+
+        // Audio Functions
+        function initializeAudio() {
+            sfx.correct = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.2 } }).toDestination();
+            sfx.wrong = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.2 } }).toDestination();
+            sfx.bonus = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.3, release: 0.4 } }).toDestination();
+            sfx.bomb = new Tone.NoiseSynth({ noise: { type: 'brown' }, envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.3 } }).toDestination();
+            sfx.levelUp = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'fatsawtooth' }, envelope: { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.8 } }).toDestination();
+            sfx.click = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+            sfx.modeChange = new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.05, decay: 0.2, sustain: 0, release: 0.2 } }).toDestination();
+
+            bgMusicSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.5, decay: 0.8, sustain: 0.5, release: 1 },
+                volume: -12
+            }).toDestination();
+
+            const melody = [
+                ["C4", "E4", "G4"], null, ["A3", "C4", "E4"], null,
+                ["D4", "F4", "A4"], null, ["G3", "B3", "D4"], null
+            ];
+            bgMusicSequence = new Tone.Sequence((time, notes) => {
+                if (notes) { bgMusicSynth.triggerAttackRelease(notes, "2n", time); }
+            }, melody, "1n");
+            bgMusicSequence.loop = true;
+            bgMusicSequence.playbackRate = 0.8;
+        }
+
+        function playTrack(index) {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.removeEventListener('ended', handleTrackEnded);
+            }
+            currentTrackIndex = index;
+            currentAudio = new Audio(playlist[currentTrackIndex].src);
+            currentAudio.loop = true;
+            currentAudio.volume = volumeSlider.value / 100;
+            currentAudio.addEventListener('ended', handleTrackEnded);
+
+            const playPromise = currentAudio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    isMusicPlaying = true;
+                    updateMusicPlayerUI();
+                    musicAutoplayMessage.classList.add('hidden');
+                    hasUserInteractedForMusic = true;
+                }).catch(error => {
+                    console.warn("Autoplay denied or failed. Message:", error);
+                    isMusicPlaying = false;
+                    updateMusicPlayerUI();
+                    if (!hasUserInteractedForMusic) { musicAutoplayMessage.classList.remove('hidden'); }
+                });
+            } else {
+                isMusicPlaying = true;
+                updateMusicPlayerUI();
+                musicAutoplayMessage.classList.add('hidden');
+                hasUserInteractedForMusic = true;
+            }
+        }
+
+        function handleTrackEnded() { playTrack(currentTrackIndex); }
+
+        function togglePlayPauseMusic() {
+            if (!currentAudio) return;
+            if (isMusicPlaying) {
+                currentAudio.pause();
+                isMusicPlaying = false;
+            } else {
+                const playPromise = currentAudio.play();
+                if (playPromise !== undefined) {
+                    playPromise.then(() => {
+                        isMusicPlaying = true;
+                        musicAutoplayMessage.classList.add('hidden');
+                        hasUserInteractedForMusic = true;
+                    }).catch(error => {
+                        console.error("Failed to resume music playback:", error);
+                        isMusicPlaying = false;
+                        if (!hasUserInteractedForMusic) { musicAutoplayMessage.classList.remove('hidden'); }
+                    });
+                } else {
+                    isMusicPlaying = true;
+                    musicAutoplayMessage.classList.add('hidden');
+                    hasUserInteractedForMusic = true;
+                }
+            }
+            updateMusicPlayerUI();
+        }
+
+        function updateMusicPlayerUI() {
+            if (currentAudio && !currentAudio.paused && !currentAudio.ended) { playPauseBtn.innerHTML = '<i class="fas fa-pause"></i>'; }
+            else { playPauseBtn.innerHTML = '<i class="fas fa-play"></i>'; }
+            musicSelector.value = currentTrackIndex;
+            currentTrackInfo.textContent = currentAudio ? playlist[currentTrackIndex].name : "No Music";
+            volumeSlider.value = currentAudio ? currentAudio.volume * 100 : 50;
+        }
+
+        function setupMusicControls() {
+            playlist.forEach((track, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = track.name;
+                musicSelector.appendChild(option);
+            });
+
+            musicSelector.addEventListener('change', (event) => {
+                playTrack(parseInt(event.target.value));
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+            });
+            volumeSlider.addEventListener('input', (event) => { if (currentAudio) { currentAudio.volume = event.target.value / 100; } });
+            playPauseBtn.addEventListener('click', () => { togglePlayPauseMusic(); if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n"); });
+            musicAutoplayMessage.addEventListener('click', (event) => {
+                if (event.target === musicAutoplayMessage) {
+                    musicAutoplayMessage.classList.add('hidden');
+                    hasUserInteractedForMusic = true;
+                    if (currentAudio && currentAudio.paused) { playTrack(currentTrackIndex); }
+                    else if (!currentAudio) { playTrack(1); }
+                }
+            });
+            musicToggleIcon.addEventListener('click', (event) => {
+                musicPlayer.classList.toggle('is-visible');
+                event.stopPropagation();
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+            });
+            musicPlayerCloseBtn.addEventListener('click', (event) => {
+                musicPlayer.classList.remove('is-visible');
+                event.stopPropagation();
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+            });
+
+            document.addEventListener('click', (event) => {
+                if (musicPlayer.classList.contains('is-visible') &&
+                    !musicPlayer.contains(event.target) && !musicToggleIcon.contains(event.target)) {
+                    musicPlayer.classList.remove('is-visible');
+                }
+                const modals = [howToPlayModal, aboutModal, gameOverModal, pauseModal];
+                modals.forEach(modal => {
+                    const modalContent = modal.querySelector('.modal-content');
+                    if (!modal.classList.contains('hidden') && modalContent && !modalContent.contains(event.target) &&
+                        ![howToPlayIcon, aboutIcon, menuBtn].includes(event.target) && !event.target.closest('.menu-icon') &&
+                        !event.target.closest('#menu-btn') && !event.target.closest('.close-modal-btn')) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+            closeHowToPlayBtn.addEventListener('click', () => { howToPlayModal.classList.add('hidden'); if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n"); });
+            closeAboutBtn.addEventListener('click', () => { aboutModal.classList.add('hidden'); if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n"); });
+            window.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') state.moveLeft = true; if (e.key === 'ArrowRight') state.moveRight = true; });
+            window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') state.moveLeft = false; if (e.key === 'ArrowRight') state.moveRight = false; });
+            
+            if (isMobile()) {
+                mobileControls.style.display = 'block';
+                leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); state.moveLeft = true; });
+                leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); state.moveLeft = false; });
+                rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); state.moveRight = true; });
+                rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); state.moveRight = false; });
+            }
+        }
+
+        // Game Logic Functions
+        function updateScore(points, options = {}) {
+            const { isWrongCatch = false, isAccountCatch = false } = options;
+            if (!state.isPlaying) return;
+            if (points > 0) {
+                if (isAccountCatch) { points += state.combo; state.combo++; state.correctCatches++; state.consecutiveErrors = 0; }
+                state.score += points;
+                if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+            } else {
+                state.score += points; state.combo = 0;
+                if (isWrongCatch) { state.wrongCatches++; state.consecutiveErrors++; }
+            }
+            if (state.score < 0) state.score = 0;
+            updateHUD();
+            checkLevelUp();
+            checkGameOver();
+        }
+        
+        function checkLevelUp() {
+            const nextLevelThreshold = state.level * config.pointsPerLevel;
+            if (state.score >= nextLevelThreshold) {
+                state.level++;
+                if (sfx && sfx.levelUp) sfx.levelUp.triggerAttackRelease(["C4", "E4", "G4"], "0.5s");
+
+                // Reduce player width on each level up
+                let newWidthPx = player.offsetWidth * 0.95;
+                // Ensure the new width does not fall below the responsive minimum
+                const MIN_PLAYER_WIDTH_VMIN = 10;
+                const minPlayerWidthPx = Math.min(window.innerWidth, window.innerHeight) * 0.01 * MIN_PLAYER_WIDTH_VMIN;
+                if (newWidthPx < minPlayerWidthPx) {
+                    newWidthPx = minPlayerWidthPx;
+                }
+                player.style.width = `${newWidthPx}px`;
+
+                state.playerSpeed += 0.5; state.itemSpeed += 0.25;
+                if (state.level >= 5) state.itemInterval = Math.max(400, state.itemInterval * 0.9);
+                updateHUD();
+            }
+        }
+        
+        function checkGameOver() { if (state.score <= 0 || state.consecutiveErrors >= 3) { endGame(); } }
+
+        function endGame() {
+            if (!state.isPlaying) return;
+            state.isPlaying = false;
+            if (state.mixModeTimer) clearInterval(state.mixModeTimer);
+            if (bgMusicSequence) bgMusicSequence.stop();
+            finalScoreDisplay.textContent = `Final Score: ${state.score}`;
+            correctCatchesDisplay.textContent = `Correct Catches: ${state.correctCatches}`;
+            wrongCatchesDisplay.textContent = `Wrong Catches: ${state.wrongCatches}`;
+            maxComboDisplay.textContent = `Highest Combo: ${state.maxCombo}`;
+            gameScreen.classList.add('hidden'); gameOverModal.classList.remove('hidden');
+        }
+
+        function changeMixInstruction() {
+            let newInstruction;
+            do { newInstruction = mixModeInstructions[Math.floor(Math.random() * mixModeInstructions.length)]; }
+            while (newInstruction === state.currentMixInstruction);
+            state.currentMixInstruction = newInstruction;
+            instructionBar.textContent = `MIX: ${modeDisplayNames[newInstruction]}`;
+            if (sfx && sfx.modeChange) sfx.modeChange.triggerAttackRelease("A4", "8n");
+        }
+
+        function spawnItem() {
+            const availableLanes = state.lanes.map((occupied, index) => occupied ? -1 : index).filter(i => i !== -1);
+            if (availableLanes.length === 0) return;
+            const laneIndex = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+            state.lanes[laneIndex] = true;
+            const itemEl = document.createElement('div');
+            itemEl.classList.add('item');
+            let itemData = {}; state.itemCounter++;
+            const shouldSpawnBomb = state.level >= 2 && Math.random() < 0.15;
+            const shouldSpawnStar = (state.itemCounter === 2 || (state.itemCounter > 2 && (state.itemCounter - 2) % 4 === 0)) && !shouldSpawnBomb;
+            if (shouldSpawnBomb) { itemData = { type: 'bomb', emoji: '💣' }; itemEl.classList.add('bomb'); itemEl.textContent = itemData.emoji; }
+            else if (shouldSpawnStar) { itemData = { type: 'star', emoji: '★' }; itemEl.classList.add('bonus-star'); itemEl.textContent = itemData.emoji; }
+            else {
+                const account = accounts[Math.floor(Math.random() * accounts.length)];
+                itemData = { type: 'account', ...account };
+                itemEl.innerHTML = account.name.replace(/ /g, '<br>');
+                itemEl.classList.add('account-block');
+            }
+            gameScreen.appendChild(itemEl);
+            const laneWidth = gameContainer.clientWidth / config.laneCount;
+            itemEl.style.left = `${laneIndex * laneWidth + (laneWidth - itemEl.offsetWidth) / 2}px`;
+            itemEl.style.top = '-50px';
+            let speed = state.itemSpeed;
+            if (state.level >= 4) speed = state.itemSpeed * (0.8 + Math.random() * 0.7);
+            state.items.push({ element: itemEl, data: itemData, y: -50, speed: speed, lane: laneIndex });
+        }
+        
+        function isCorrectCatch(itemData) {
+            if (itemData.type !== 'account') return false;
+            const instruction = state.gameMode === 'MIX' ? state.currentMixInstruction : state.gameMode;
+            switch(instruction) {
+                case 'DEBIT': return itemData.normal_balance === 'DEBIT';
+                case 'CREDIT': return itemData.normal_balance === 'CREDIT';
+                case 'INCOME_STATEMENT': return itemData.statement === 'INCOME_STATEMENT';
+                case 'BALANCE_SHEET': return itemData.statement === 'BALANCE_SHEET';
+                default: return false;
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (!state.isPlaying || state.isPaused) { cancelAnimationFrame(animationFrameId); return; }
+            const playerRect = player.getBoundingClientRect();
+            const gameContainerRect = gameContainer.getBoundingClientRect();
+            const playerHalfWidth = player.offsetWidth / 2;
+            if (state.moveLeft) {
+                state.playerX -= state.playerSpeed;
+                if (state.playerX - playerHalfWidth < gameContainerRect.left) { state.playerX = gameContainerRect.left + playerHalfWidth; }
+            }
+            if (state.moveRight) {
+                state.playerX += state.playerSpeed;
+                if (state.playerX + playerHalfWidth > gameContainerRect.right) { state.playerX = gameContainerRect.right - playerHalfWidth; }
+            }
+            player.style.left = `${state.playerX - gameContainerRect.left}px`;
+            if (timestamp - state.lastSpawnTime > state.itemInterval) { spawnItem(); state.lastSpawnTime = timestamp; }
+            for (let i = state.items.length - 1; i >= 0; i--) {
+                const item = state.items[i]; item.y += item.speed; item.element.style.top = `${item.y}px`;
+                const itemRect = item.element.getBoundingClientRect();
+                if ( playerRect.left < itemRect.right && playerRect.right > itemRect.left && playerRect.top < itemRect.bottom && playerRect.bottom > itemRect.top ) {
+                    handleCollision(item, i); continue;
+                }
+                if (item.y > gameContainer.clientHeight) handleMiss(item, i);
+            }
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+        
+        function handleCollision(item, index) {
+            switch(item.data.type) {
+                case 'account':
+                    if (isCorrectCatch(item.data)) { updateScore(4, { isAccountCatch: true }); if (sfx && sfx.correct) sfx.correct.triggerAttackRelease("C5", "8n"); }
+                    else { updateScore(-3, { isWrongCatch: true }); if (sfx && sfx.wrong) sfx.wrong.triggerAttackRelease("C3", "8n"); }
+                    break;
+                case 'star': updateScore(1, {}); if (sfx && sfx.bonus) sfx.bonus.triggerAttackRelease("G5", "8n"); break;
+                case 'bomb': updateScore(-5, { isWrongCatch: true }); if (sfx && sfx.bomb) sfx.bomb.triggerAttackRelease("0.3s"); break;
+            }
+            removeItem(item, index);
+        }
+        
+        function handleMiss(item, index) {
+            if (item.data.type === 'account' && isCorrectCatch(item.data)) { updateScore(-1, {}); state.combo = 0; }
+            removeItem(item, index);
+        }
+        
+        function removeItem(item, index) {
+            item.element.remove(); state.lanes[item.lane] = false; state.items.splice(index, 1);
+        }
+        
+        function startGame() {
+            resetGameState();
+            const selectedMode = document.querySelector('input[name="game-mode"]:checked');
+            if (selectedMode) {
+                state.gameMode = selectedMode.value;
+                if (state.gameMode === 'MIX') { changeMixInstruction(); state.mixModeTimer = setInterval(changeMixInstruction, 60000); }
+                else { instructionBar.textContent = modeDisplayNames[state.gameMode]; }
+                mainMenu.classList.add('hidden'); gameScreen.classList.remove('hidden'); state.isPlaying = true; updateHUD();
+                if (bgMusicSequence) bgMusicSequence.start();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+        
+        // Initialisation function
+        function init() {
+            const particleContainer = document.getElementById('particle-container');
+            for (let i = 0; i < 50; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+                p.style.left = `${Math.random() * 100}%`;
+                p.style.width = `${1 + Math.random() * 3}px`;
+                p.style.height = p.style.width;
+                p.style.animationDuration = `${5 + Math.random() * 10}s`;
+                p.style.animationDelay = `${Math.random() * 15}s`;
+                particleContainer.appendChild(p);
+            }
+            
+            resetGameState(); 
+            updateHUD();
+
+            let audioContextStarted = false;
+            currentAudio = new Audio(playlist[1].src);
+            currentAudio.loop = true;
+            currentAudio.volume = 0.5;
+
+            document.body.addEventListener('click', () => {
+                if (!audioContextStarted) {
+                    Tone.start().then(() => {
+                        console.log('Tone.js AudioContext started!');
+                        initializeAudio();
+                        if (bgMusicSequence) { bgMusicSequence.start(); }
+                        audioContextStarted = true;
+                        playTrack(1);
+                    }).catch(e => console.error("Error starting Tone.js audio context:", e));
+                }
+                if (musicAutoplayMessage.classList.contains('hidden') === false) {
+                    musicAutoplayMessage.classList.add('hidden'); hasUserInteractedForMusic = true;
+                    if (currentAudio && currentAudio.paused) { playTrack(currentTrackIndex); }
+                }
+            }, { once: true });
+            
+            setupMusicControls(); // Music controls
+            setupEventListeners(); // Core controls are available immediately
+            musicAutoplayMessage.classList.remove('hidden');
+        } 
+
+        // Event Listeners function (moved up)
+        function setupEventListeners() { // Declared as function
+            modeRadios.forEach(radio => radio.addEventListener('change', () => { if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n"); startGameBtn.disabled = false; }));
+            startGameBtn.addEventListener('click', () => { if (sfx && sfx.click) sfx.click.triggerAttackRelease("E5", "8n"); startGame(); });
+            
+            restartBtn.addEventListener('click', () => {
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                gameOverModal.classList.add('hidden'); mainMenu.classList.remove('hidden');
+                if (bgMusicSequence) bgMusicSequence.start();
+                resetGameState(); updateHUD();
+            });
+            
+            menuBtn.addEventListener('click', () => {
+                if (!state.isPlaying) return;
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                state.isPaused = true;
+                if (bgMusicSequence) bgMusicSequence.stop();
+                pauseModal.classList.remove('hidden');
+            });
+
+            resumeBtn.addEventListener('click', () => {
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                state.isPaused = false; pauseModal.classList.add('hidden');
+                if (bgMusicSequence) bgMusicSequence.start();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            });
+            
+            restartPauseBtn.addEventListener('click', () => {
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                pauseModal.classList.add('hidden'); startGame();
+            });
+
+            homeBtn.addEventListener('click', () => {
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                state.isPlaying = false; if (state.mixModeTimer) clearInterval(state.mixModeTimer);
+                pauseModal.classList.add('hidden'); gameScreen.classList.add('hidden'); mainMenu.classList.remove('hidden');
+                if (bgMusicSequence) bgMusicSequence.start();
+                resetGameState();
+            });
+
+            howToPlayIcon.addEventListener('click', (event) => { 
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n"); 
+                howToPlayModal.classList.remove('hidden'); event.stopPropagation();
+            });
+            aboutIcon.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                window.location.href = 'index.html#info';
+            });
+            
+            document.querySelectorAll('.close-modal-btn').forEach(btn => {
+                btn.addEventListener('click', (event) => {
+                    const modalToCloseId = btn.dataset.modal;
+                    document.getElementById(modalToCloseId).classList.add('hidden');
+                    event.stopPropagation();
+                    if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+                });
+            });
+
+            document.addEventListener('click', (event) => {
+                if (musicPlayer.classList.contains('is-visible') &&
+                    !musicPlayer.contains(event.target) && !musicToggleIcon.contains(event.target)) {
+                    musicPlayer.classList.remove('is-visible');
+                }
+                const modals = [howToPlayModal, aboutModal, gameOverModal, pauseModal];
+                modals.forEach(modal => {
+                    const modalContent = modal.querySelector('.modal-content');
+                    if (!modal.classList.contains('hidden') && modalContent && !modalContent.contains(event.target) &&
+                        ![howToPlayIcon, aboutIcon, menuBtn].includes(event.target) && !event.target.closest('.menu-icon') &&
+                        !event.target.closest('#menu-btn') && !event.target.closest('.close-modal-btn')) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+            closeHowToPlayBtn.addEventListener('click', () => { 
+                howToPlayModal.classList.add('hidden'); if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+            }); 
+            closeAboutBtn.addEventListener('click', () => { 
+                aboutModal.classList.add('hidden'); if (sfx && sfx.click) sfx.click.triggerAttackRelease("C4", "8n");
+            });
+
+            window.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') state.moveLeft = true; if (e.key === 'ArrowRight') state.moveRight = true; });
+            window.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') state.moveLeft = false; if (e.key === 'ArrowRight') state.moveRight = false; });
+            
+            if (isMobile()) {
+                mobileControls.style.display = 'block';
+                leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); state.moveLeft = true; });
+                leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); state.moveLeft = false; });
+                rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); state.moveRight = true; });
+                rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); state.moveRight = false; });
+            }
+        }
+
+        init(); // Call init after all functions are defined
+    }); // Closing brace for DOMContentLoaded
+    </script>
+</body>
+</html>
+

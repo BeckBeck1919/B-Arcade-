@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Memory Challenge</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0a0f1a;
+            --primary-glow: #00d4ff;
+            --secondary-glow: #ff9800;
+            --tertiary-glow: #f5a623;
+            --text-color: #e0f7fa;
+            --card-color: rgba(20, 30, 60, 0.8);
+            --font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #renderer-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none; /* Prevents default touch actions like scrolling */
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            pointer-events: none;
+        }
+        
+        #in-game-hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .ui-element {
+            pointer-events: auto;
+            background: rgba(10, 15, 26, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 0 25px rgba(0, 212, 255, 0.2);
+        }
+
+        .screen {
+            display: none;
+        }
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        
+        #in-game-hud.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        h1, h2 {
+            color: var(--primary-glow);
+            text-shadow: 0 0 10px var(--primary-glow);
+            margin-top: 0;
+        }
+
+        .menu-group {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .menu-item {
+            text-align: center;
+        }
+
+        .menu-item label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .menu-item select {
+            width: 180px;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.5);
+            background-color: rgba(10, 25, 47, 0.9);
+            color: var(--text-color);
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border: 1px solid var(--primary-glow);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(45deg, var(--primary-glow), #0077ff);
+            color: white;
+            margin: 5px;
+            box-shadow: 0 0 15px var(--primary-glow);
+            transform: translateZ(0);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn svg {
+            width: 1.2em;
+            height: 1.2em;
+            margin-right: 8px;
+            fill: currentColor;
+            transform: translateY(2px); /* Precise vertical alignment */
+        }
+        .btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 0 25px var(--primary-glow);
+        }
+        .btn-secondary {
+            background: linear-gradient(45deg, #6c757d, #343a40);
+            border-color: #6c757d;
+            box-shadow: 0 0 15px #6c757d;
+        }
+        .btn-secondary:hover {
+            box-shadow: 0 0 25px #6c757d;
+        }
+        .btn-tertiary {
+            background: linear-gradient(45deg, var(--secondary-glow), #ff6f00);
+            border-color: var(--secondary-glow);
+            box-shadow: 0 0 15px var(--secondary-glow);
+        }
+        .btn-tertiary:hover {
+            box-shadow: 0 0 25px var(--secondary-glow);
+        }
+
+        #game-info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 15, 26, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            pointer-events: auto;
+            transition: opacity 0.5s;
+        }
+        #timer-text { font-size: 1.5em; }
+        #score-text { font-size: 1.2em; margin-top: 5px; }
+
+        #pause-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            pointer-events: auto;
+            transition: opacity 0.5s;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1001;
+            pointer-events: auto;
+        }
+        .modal-content {
+            width: 90%;
+            max-width: 500px;
+        }
+        .modal-content h2 {
+            text-align: center;
+        }
+        .modal-content ul { text-align: left; list-style-position: inside; }
+        .modal-content p { 
+            line-height: 1.6;
+            text-align: left;
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .close-btn {
+            position: absolute; top: 15px; right: 15px; font-size: 1.8em;
+            cursor: pointer; border: none; background: none; color: var(--text-color);
+        }
+        .hidden { display: none !important; }
+    </style>
+
+    <!-- Shared navigation back to the four-game hub -->
+    <style id="game-hub-navigation-style">
+        #game-hub-back {
+            all: unset;
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2147483000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 46px;
+            padding: 0 17px;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(4, 12, 28, 0.95), rgba(12, 37, 65, 0.95));
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 0 18px rgba(60, 224, 255, 0.22);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            letter-spacing: 0.02em !important;
+            text-decoration: none !important;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+        }
+
+        #game-hub-back,
+        #game-hub-back * {
+            box-sizing: border-box;
+        }
+
+        #game-hub-back svg {
+            width: 19px;
+            height: 19px;
+            flex: 0 0 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #game-hub-back:hover {
+            transform: translateY(-3px);
+            border-color: rgba(91, 229, 255, 0.9);
+            background: linear-gradient(135deg, rgba(4, 17, 37, 0.98), rgba(8, 65, 91, 0.98));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44), 0 0 24px rgba(60, 224, 255, 0.42);
+        }
+
+        #game-hub-back:focus-visible {
+            outline: 3px solid rgba(255, 215, 64, 0.96);
+            outline-offset: 4px;
+        }
+
+        #game-hub-back:active {
+            transform: translateY(0) scale(0.97);
+        }
+
+        @media (max-width: 768px) {
+            #game-hub-back {
+                right: 12px;
+                bottom: calc(10vh + 12px);
+                width: 48px;
+                min-width: 48px;
+                height: 48px;
+                min-height: 48px;
+                padding: 0;
+                border-radius: 50%;
+            }
+
+            #game-hub-back .game-hub-label {
+                position: absolute !important;
+                width: 1px !important;
+                height: 1px !important;
+                padding: 0 !important;
+                margin: -1px !important;
+                overflow: hidden !important;
+                clip: rect(0, 0, 0, 0) !important;
+                white-space: nowrap !important;
+                border: 0 !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #game-hub-back {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Persistent back button to the game-selection homepage -->
+    <a id="game-hub-back" href="index.html" aria-label="Kembali ke menu utama pemilihan game" title="Kembali ke menu utama pemilihan game">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 11.5 12 4l9 7.5"></path>
+            <path d="M5.5 10.5V21h13V10.5"></path>
+            <path d="M9.5 21v-6h5v6"></path>
+        </svg>
+        <span class="game-hub-label">Menu Game</span>
+    </a>
+
+
+    <div id="game-container">
+        <canvas id="renderer-canvas"></canvas>
+        
+        <div id="in-game-hud" class="screen">
+             <div id="game-info">
+                <div id="timer-text">Time: 0s</div>
+                <div id="score-text">Score: 0</div>
+            </div>
+            <button id="pause-btn" class="btn btn-tertiary">Pause</button>
+            <div id="message-area" style="position: absolute; top: 10%; font-size: 2em; text-shadow: 0 0 10px #fff; text-align: center; width: 100%;"></div>
+        </div>
+
+        <div class="ui-overlay">
+            <!-- Main Menu Screen -->
+            <div id="main-menu" class="screen active ui-element">
+                <h1>Memory Challenge</h1>
+                <div class="menu-group">
+                    <div class="menu-item">
+                        <label for="game-mode">Game Mode</label>
+                        <select id="game-mode">
+                            <option value="name">Name Memorization</option>
+                            <option value="math">Math Challenge</option>
+                        </select>
+                    </div>
+                    <div class="menu-item">
+                        <label for="board-size">Board Size</label>
+                        <select id="board-size">
+                            <option value="8">8 Cards</option>
+                            <option value="12">12 Cards</option>
+                            <option value="16">16 Cards</option>
+                        </select>
+                    </div>
+                    <div class="menu-item">
+                        <label for="difficulty">Difficulty (Time)</label>
+                        <select id="difficulty">
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-buttons">
+                    <button id="start-game-btn" class="btn">Start Game</button>
+                    <button id="how-to-play-btn" class="btn btn-secondary">How to Play</button>
+                    <button id="about-btn" class="btn btn-secondary">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
+                        <span>About</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Pre-Game Prompt -->
+            <div id="pre-game-prompt" class="screen ui-element">
+                 <button id="ready-btn" class="btn">I'm Ready!</button>
+            </div>
+
+            <!-- Results Screen -->
+            <div id="results-screen" class="screen ui-element">
+                <h2 id="result-title">Victory!</h2>
+                <p id="result-matches"></p>
+                <p id="result-score"></p>
+                <p id="result-time"></p>
+                <div class="modal-buttons">
+                    <button id="play-again-btn" class="btn">Play Again</button>
+                    <button id="switch-mode-btn" class="btn btn-secondary">Main Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="how-to-play-modal" class="modal-overlay hidden">
+        <div class="ui-element modal-content">
+            <button class="close-btn">&times;</button>
+            <h2>How to Play</h2>
+            <h4>General Rules</h4>
+            <ul>
+                <li>The goal is to match all items on the board.</li>
+                <li>First, you will have a set amount of time to memorize the board.</li>
+                <li>After memorization, the cards will flip back.</li>
+                <li>Click and drag a choice from the bottom to the card you think is correct.</li>
+                <li>A used choice, right or wrong, is gone forever.</li>
+            </ul>
+            <h4>Game Modes</h4>
+            <ul>
+                <li><b>Name Memorization:</b> Memorize the name on each card.</li>
+                <li><b>Math Challenge:</b> Memorize the math problem on each card, calculate the answer, and match the result.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="about-modal" class="modal-overlay hidden">
+        <div class="ui-element modal-content">
+            <button class="close-btn">&times;</button>
+            <h2>About This Game</h2>
+            <p>"Memory Challenge" was born from the creative vision of the Edgenic Project. Their ambition was to transform memory training into an engaging, fast-paced arcade experience. By leveraging AI for brainstorming and refining mechanics, they crafted this unique tool for sharpening your mind and having fun.</p>
+        </div>
+    </div>
+
+    <div id="pause-modal" class="modal-overlay hidden">
+        <div class="ui-element modal-content">
+            <h2>Game Paused</h2>
+            <div class="modal-buttons">
+                <button id="resume-btn" class="btn">Resume</button>
+                <button id="restart-btn" class="btn btn-secondary">Restart</button>
+                <button id="back-to-menu-btn" class="btn btn-tertiary">Main Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- UI ELEMENTS ---
+        const screens = {
+            mainMenu: document.getElementById('main-menu'),
+            inGameHud: document.getElementById('in-game-hud'),
+            results: document.getElementById('results-screen'),
+            preGamePrompt: document.getElementById('pre-game-prompt'),
+        };
+        const gameModeSelect = document.getElementById('game-mode');
+        const boardSizeSelect = document.getElementById('board-size');
+        const difficultySelect = document.getElementById('difficulty');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const timerText = document.getElementById('timer-text');
+        const scoreText = document.getElementById('score-text');
+        const messageArea = document.getElementById('message-area');
+        const gameInfo = document.getElementById('game-info');
+        const readyBtn = document.getElementById('ready-btn');
+        
+        const howToPlayBtn = document.getElementById('how-to-play-btn');
+        const howToPlayModal = document.getElementById('how-to-play-modal');
+        const aboutBtn = document.getElementById('about-btn');
+        const aboutModal = document.getElementById('about-modal');
+        const pauseBtn = document.getElementById('pause-btn');
+        const pauseModal = document.getElementById('pause-modal');
+        const resumeBtn = document.getElementById('resume-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+        const allModals = document.querySelectorAll('.modal-overlay');
+        
+        const resultTitle = document.getElementById('result-title');
+        const resultMatches = document.getElementById('result-matches');
+        const resultScore = document.getElementById('result-score');
+        const resultTime = document.getElementById('result-time');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const switchModeBtn = document.getElementById('switch-mode-btn');
+
+        // --- GAME DATA ---
+        const namePool = ["ABDUL", "ALYA", "ANGELIQUE", "ARTHA", "ARTHUR", "AURELIA", "ELEAZAR", "ELVANIO", "FACHRUL", "FAKHIR", "FEBRI", "FILDA", "FLORIVAL", "JELITA", "JOSE", "IKHSAN", "MARDANI", "MILKA", "RAMADHAN", "RAVADIVA", "SOFIA", "STEVIN", "THRESIA", "ZULFIQOR", "ARYA", "AUDAD", "DIMAS", "FARIDA", "FAUZAN", "FREDERIXUS", "GERALD", "JOSHUA", "ABIYYU", "NABILA", "NADHIFA", "NADIA", "NADIVA", "NASYWA", "NATASYA", "SARAH", "SINTIA", "SOFIE", "SOPHIA", "SOTARASTA", "TOGI", "WAHYU", "WINDI", "ZALFA", "ANDHIKA", "ARIANA", "ARSHANDA", "DEVANO", "ELFRIDA", "ELITA", "FADILLA", "FEBE", "FITRI", "HANUM", "HARSSINA", "HEINI", "JENI", "KATTA", "KAYLA", "FAWWAZI", "RADEN", "RENATA", "RULIANSYAH", "SULTAN", "SULTON", "SURYA", "TANIA", "AGUNG", "VERI", "WEBY", "ZHAZHA", "AKBAR", "ALIYA", "ALLYSA", "AMALIA", "ARDIAN", "AURUM", "FAIZ", "FAKHRI", "FAUZI", "FAYRUZZA", "FAZA", "GANES", "GLORIA", "HADAYNA", "HENY", "IBNU", "ALIF", "AMALIA", "ARDIAN", "AULIA", "FAIZ", "FAKHRI", "FAUZI", "FAYRUZZA", "FAZA", "GANES", "GLORIA", "HADAYNA", "HENY", "IBNU", "IVAN", "DIWA", "MAURA", "MAYESA", "DAFFA", "NURENDRA", "RAFIKA", "SARDWI", "SINDI", "WULAN", "YOEL", "ANASTASIA", "AULIA", "DHIYAH", "DWIKA", "FAJAR", "FAJRIN", "FAQIH", "FREDERICK", "GEVIN", "SHOLIKHAH", "MARINDA", "ZAHRA", "GARDHA", "NAYLA", "NICO", "NOVINKA", "NURUL", "OCTIVIA", "OFNI", "RORO", "RAHMA", "LATIFAH", "RIRIN", "RONA", "ROYAN", "SURYADI", "AGNES", "AISYA", "AISYAH", "ALDIENA", "ALIF", "AULIA", "FARID", "GALASENA", "GALIWAN", "GILANG", "KAREN", "LIVIA", "MEILATIFAH", "MICHAEL", "MILLENDA", "MIRELTI", "BENNY", "ARSYA", "PRAMADHANI", "PRAMUDYA", "PUTRISARI", "RULLY", "SAFIRA", "SANDY", "VANYA", "ZELDA", "ABIL", "ADILA", "ADZHANI", "ALMIRAH", "ANNISA", "AWIBI", "GUNAWAN", "INDAH", "RIZAL", "DINDA", "RIFQY", "HADIYAN", "HAFID", "NAUFAL", "AZKA", "RAFI", "ZIKRIL", "NENA", "NITA", "NOVINA", "PASCAL", "ROSSY", "RUDI", "SAIFULLAH", "TETI", "VIONA", "AMANDA", "AMELLIKA", "AMELYA", "ANDYNA", "ARDHANA", "DIAJENG", "DIYANISA", "HANIF", "ILHAM", "JEVON", "LARAS", "LINTANG", "FARHAN", "MAULAYA", "ARYA", "FAIZ", "SENDY", "NABILA", "NAILAH", "NAJWA", "NICHOLAS", "OFELLIA", "ARIO", "RANDA", "RATNA", "ROSITA", "AISHA", "AMALIA", "ANDREY", "ANNA", "ANNISA", "APRILIA", "BECKHAM", "CINDY", "CINTA", "DHEFINA", "FAKHRI", "FINA", "FINEST", "FRENDY", "IMMANUELA", "MICHELLE", "FAWWAZ", "SULTHAN", "MUTIA", "NAJWA", "RAFLI", "RIO", "RIZKI", "RIZKY", "ROFI", "SHAFIA", "AMALIA", "ANDINI", "AYU", "NENGAH", "ARIF", "MOCHAMMAD", "AKHSANUL", "ALVIAN", "FADHIL", "NASYWA", "NAYLA", "NIKEN", "NISRINA", "PARAMITA", "PHILIPPUS", "RHENA", "RISTIA", "SABRINA", "SALWAA", "AYU", "SURYA", "TAURA", "TAZKIA", "TEDYAR", "UMI", "YOPAM", "ABEL", "AKSAMINA", "ALBERTO", "ALEKSIUS", "ARTHA", "CHATARINE", "GEBRINA", "GIFARD", "HEGAR", "INTANIA", "JUAN", "KELVIN", "KRISNA", "FADHIL", "NAJWAA", "PRIMA", "RENATA", "TAMARA", "WIDYA", "AKHMAD", "ALFIRA", "ANNISA", "BALQIS", "CLARA", "DIAH", "DOMINICO", "DWI", "FAKHIR", "GUSTAF", "IRFAN", "IVAN", "JUNI", "LAILI", "LEDY", "MELIANI", "IQBAL", "SAOGI", "RYANTHA", "SAFIRA", "SHANIA", "SITI", "TSAMROTUL", "VINCEN", "YEYEN", "YUANING", "ABID", "AISKA", "AKMAL", "AMELIA", "CHRISTINE", "CITRA", "DEVIERA", "DWI", "ELISABET", "FADHILA", "FARADILLA", "LUTFHI", "HAIKAL", "FARHAN", "GIBRAN", "NYNO", "RAFIF", "RIFQI", "RUTH", "SYIFANA", "TARANI", "UMAR", "VIRCYLLA", "YUNI", "ACHMAD", "ADHIENIYAN", "ALEXANDRO", "ALFINA", "ANA", "ANDREAS", "ANJAR", "ANNISA", "AYU", "AZKIA", "BERNADETA", "BIAS", "CAROLINE", "DEMAS", "DINA", "ENYA", "FADHIL", "FARIS", "FATHAN", "FATHURRAHMAN", "INAYA", "IRMA", "LULU", "HAIDAR", "ABISTHA", "ADDIENELLA", "AFIFA", "SYIFA", "AINI", "AKSEL", "AINA", "ALDY", "ALFIANA", "ALICE", "ATILA", "CINDY", "DELA", "DEWINTA", "ESRA", "FAJAR", "FATKHUL", "MOSES", "RAFANSYAH", "MUSYAFFA", "NAJWA", "RAIHAN", "ROBBY", "RYANDA", "YOHANA", "YUDHA", "ALPHECCA", "ANAK", "ANDINI", "ARRAHMAH", "ARYA", "ASHILA", "AUFAA", "BRILIANT", "CANTIKA", "DHAVIA", "DIMAS", "DYAH", "EZI", "FATHINA", "FAUZA", "MANAN", "RAYHAN", "AFIF", "AFWANDI", "ALVA", "SALMAN", "NABILA", "NARAYA", "NATHANIA", "NAYLA", "NAYSWA", "AGTUR", "AHMAD", "AZZA", "BAYU", "BELLA", "BENETAN", "BENING", "BINTANG", "CAMILIYA", "CHRISTOPHER", "CINDY", "CINTYAGUSTINA", "CITA", "DAFFA", "DAVINA", "DENANTI", "DEWA", "DEWI", "DHIO", "DIMAS", "DINDA", "DIRA", "DIVANY", "DIYA", "FADILA", "AL", "AKBAR", "ALVARIO", "FAHMI", "FAIZ", "FATIHA", "HANDHIKA", "PUTU", "WAYAN", "IBRAHIM", "ILHAM", "INGRID", "JASMINE", "RAFLY", "ZAKI", "NAJMI", "NICHOLAS", "RESYA", "SALSABILA", "ULIN", "ZAHRA", "TAFIA", "VELICA", "WINA", "YULISTIA"];
+        const mathPool = [
+            { question: "19x9", answer: 171 }, { question: "√36", answer: 6 }, { question: "√484", answer: 22 }, { question: "51-34", answer: 17 }, { question: "2x4", answer: 8 }, 
+            { question: "100/20", answer: 5 }, { question: "86-49", answer: 37 }, { question: "48/16", answer: 3 }, { question: "15x9", answer: 135 }, { question: "√576", answer: 24 },
+            { question: "√324", answer: 18 }, { question: "31+55", answer: 86 }, { question: "√9", answer: 3 }, { question: "91-53", answer: 38 }, { question: "11+75", answer: 86 }, 
+            { question: "42/6", answer: 7 }, { question: "√144", answer: 12 }, { question: "2x1", answer: 2 }, { question: "√256", answer: 16 }, { question: "89+26", answer: 115 },
+            { question: "30-30", answer: 0 }, { question: "28+85", answer: 113 }, { question: "40/20", answer: 2 }, { question: "83-3", answer: 80 }, { question: "77-56", answer: 21 },
+            { question: "√361", answer: 19 }, { question: "70-31", answer: 39 }, { question: "20x16", answer: 320 }, { question: "12/4", answer: 3 }, { question: "42-25", answer: 17 },
+            { question: "9x10", answer: 90 }, { question: "√676", answer: 26 }, { question: "4x7", answer: 28 }, { question: "12x1", answer: 12 }, { question: "51-44", answer: 7 }, 
+            { question: "66-44", answer: 22 }, { question: "11x11", answer: 121 }, { question: "41+46", answer: 87 }, { question: "8x18", answer: 144 }, { question: "60-4", answer: 56 },
+            { question: "√64", answer: 8 }, { question: "8+1", answer: 9 }, { question: "88+24", answer: 112 }, { question: "28+80", answer: 108 }, { question: "√529", answer: 23 },
+            { question: "30/15", answer: 2 }, { question: "10x6", answer: 60 }, { question: "86-63", answer: 23 }, { question: "25/5", answer: 5 }, { question: "√121", answer: 11 },
+            { question: "93-39", answer: 54 }, { question: "10x5", answer: 50 }, { question: "84+45", answer: 129 }, { question: "4/2", answer: 2 }, { question: "48+26", answer: 74 },
+            { question: "1x10", answer: 10 }, { question: "86+50", answer: 136 }, { question: "√625", answer: 25 }, { question: "5x20", answer: 100 }, { question: "2x2", answer: 4 },
+            { question: "10x3", answer: 30 }, { question: "1x11", answer: 11 }, { question: "14x20", answer: 280 }, { question: "20x3", answer: 60 }, { question: "√900", answer: 30 },
+            { question: "43+97", answer: 140 }, { question: "√441", answer: 21 }, { question: "√729", answer: 27 }, { question: "70/10", answer: 7 }, { question: "20x12", answer: 240 },
+            { question: "40-30", answer: 10 }, { question: "72/12", answer: 6 }, { question: "112/16", answer: 7 }, { question: "19x9", answer: 171 }, { question: "11x14", answer: 154 },
+            { question: "10/5", answer: 2 }, { question: "20x5", answer: 100 }, { question: "12/6", answer: 2 }, { question: "6x2", answer: 12 }, { question: "82-70", answer: 12 },
+            { question: "1x3", answer: 3 }, { question: "71-4", answer: 67 }, { question: "65-60", answer: 5 }, { question: "15x17", answer: 255 }, { question: "82-35", answer: 47 },
+            { question: "√100", answer: 10 }, { question: "88+62", answer: 150 }, { question: "28+83", answer: 111 }, { question: "√25", answer: 5 }, { question: "65+8", answer: 73 },
+            { question: "8x5", answer: 40 }, { question: "72/12", answer: 6 }, { question: "84/14", answer: 6 }, { question: "89+30", answer: 119 }, { question: "1x5", answer: 5 },
+            { question: "√256", answer: 16 }, { question: "5/5", answer: 1 }, { question: "7x7", answer: 49 }, { question: "112/16", answer: 7 }, { question: "44+4", answer: 48 },
+            { question: "91-58", answer: 33 }, { question: "19x9", answer: 171 }, { question: "√576", answer: 24 }, { question: "11x14", answer: 154 }, { question: "√625", answer: 25 },
+            { question: "√9", answer: 3 }, { question: "27+7", answer: 34 }, { question: "7x1", answer: 7 }, { question: "98+73", answer: 171 }, { question: "70+13", answer: 83 },
+            { question: "85+28", answer: 113 }, { question: "99-22", answer: 77 }, { question: "√324", answer: 18 }, { question: "√400", answer: 20 }, { question: "48+99", answer: 147 },
+            { question: "13x19", answer: 247 }, { question: "93-71", answer: 22 }, { question: "√100", answer: 10 }, { question: "84+60", answer: 144 }, { question: "75-72", answer: 3 },
+            { question: "64+71", answer: 135 }, { question: "48+50", answer: 98 }, { question: "15x3", answer: 45 }, { question: "63/9", answer: 7 }, { question: "98/14", answer: 7 },
+            { question: "89-61", answer: 28 }, { question: "36/4", answer: 9 }, { question: "59+72", answer: 131 }, { question: "17x1", answer: 17 }, { question: "√100", answer: 10 },
+            { question: "32-26", answer: 6 }, { question: "63-57", answer: 6 }, { question: "9x15", answer: 135 }, { question: "8x9", answer: 72 }, { question: "96-93", answer: 3 },
+            { question: "59+88", answer: 147 }, { question: "√361", answer: 19 }, { question: "3x11", answer: 33 }, { question: "√256", answer: 16 }, { question: "50-28", answer: 22 },
+            { question: "92+41", answer: 133 }, { question: "11/11", answer: 1 }, { question: "√4", answer: 2 }, { question: "4/4", answer: 1 }, { question: "√16", answer: 4 },
+            { question: "112/14", answer: 8 }, { question: "1/1", answer: 1 }, { question: "75/15", answer: 5 }, { question: "84-57", answer: 27 }, { question: "√49", answer: 7 },
+            { question: "20-1", answer: 19 }, { question: "14x8", answer: 112 }, { question: "45/15", answer: 3 }, { question: "9x2", answer: 18 }, { question: "70/7", answer: 10 },
+            { question: "10x5", answer: 50 }, { question: "32-27", answer: 5 }, { question: "40-36", answer: 4 }, { question: "18x13", answer: 234 }, { question: "26+5", answer: 31 },
+            { question: "9x7", answer: 63 }, { question: "√4", answer: 2 }, { question: "70/14", answer: 5 }, { question: "12/4", answer: 3 }, { question: "√144", answer: 12 },
+            { question: "90-82", answer: 8 }, { question: "√169", answer: 13 }, { question: "91-60", answer: 31 }, { question: "56+98", answer: 154 }, { question: "51-33", answer: 18 },
+            { question: "28/14", answer: 2 }, { question: "63-40", answer: 23 }, { question: "√324", answer: 18 }, { question: "16/16", answer: 1 }, { question: "√49", answer: 7 },
+            { question: "8/1", answer: 8 }, { question: "18/6", answer: 3 }, { question: "87-78", answer: 9 }, { question: "99-79", answer: 20 }, { question: "16/8", answer: 2 },
+            { question: "18x5", answer: 90 }, { question: "60+76", answer: 136 }, { question: "√900", answer: 30 }, { question: "88/11", answer: 8 }, { question: "74-53", answer: 21 },
+            { question: "√225", answer: 15 }, { question: "63+75", answer: 138 }, { question: "12/12", answer: 1 }, { question: "15x17", answer: 255 }, { question: "15x7", answer: 105 },
+            { question: "58-32", answer: 26 }, { question: "16x15", answer: 240 }, { question: "93-59", answer: 34 }, { question: "90+6", answer: 96 }, { question: "59-48", answer: 11 },
+            { question: "18x15", answer: 270 }, { question: "5x8", answer: 40 }, { question: "85+54", answer: 139 }, { question: "√900", answer: 30 }, { question: "66+9", answer: 75 },
+            { question: "√324", answer: 18 }, { question: "19x12", answer: 228 }, { question: "84/14", answer: 6 }, { question: "19+4", answer: 23 }, { question: "50+30", answer: 80 },
+            { question: "55-48", answer: 7 }, { question: "40/4", answer: 10 }, { question: "√169", answer: 13 }, { question: "60/10", answer: 6 }, { question: "3x13", answer: 39 },
+            { question: "64/16", answer: 4 }, { question: "52+26", answer: 78 }, { question: "73-55", answer: 18 }, { question: "√900", answer: 30 }, { question: "63-62", answer: 1 },
+            { question: "80-40", answer: 40 }, { question: "√4", answer: 2 }, { question: "32/16", answer: 2 }, { question: "59-11", answer: 48 }, { question: "17x6", answer: 102 },
+            { question: "42/6", answer: 7 }, { question: "45+90", answer: 135 }, { question: "96/16", answer: 6 }, { question: "√16", answer: 4 }, { question: "99-95", answer: 4 },
+            { question: "√324", answer: 18 }, { question: "30/5", answer: 6 }, { question: "18x19", answer: 342 }, { question: "15x12", answer: 180 }, { question: "18/2", answer: 9 },
+            { question: "58+18", answer: 76 }, { question: "√225", answer: 15 }, { question: "80+85", answer: 165 }, { question: "20x3", answer: 60 }, { question: "14/14", answer: 1 },
+            { question: "69+4", answer: 73 }, { question: "48-46", answer: 2 }, { question: "36/4", answer: 9 }, { question: "19+70", answer: 89 }, { question: "14+31", answer: 45 },
+            { question: "22/11", answer: 2 }, { question: "30/15", answer: 2 }, { question: "60-47", answer: 13 }, { question: "32+7", answer: 39 }, { question: "36/12", answer: 3 },
+            { question: "5/1", answer: 5 }, { question: "15+52", answer: 67 }, { question: "√196", answer: 14 }, { question: "41+22", answer: 63 }, { question: "180/20", answer: 9 },
+            { question: "√361", answer: 19 }, { question: "16+52", answer: 68 }, { question: "40-25", answer: 15 }, { question: "64-5", answer: 59 }, { question: "75-31", answer: 44 },
+            { question: "16x13", answer: 208 }, { question: "70/14", answer: 5 }, { question: "√625", answer: 25 }, { question: "√400", answer: 20 }, { question: "15x14", answer: 210 },
+            { question: "√25", answer: 5 }, { question: "48/6", answer: 8 }, { question: "88/11", answer: 8 }, { question: "√900", answer: 30 }, { question: "√25", answer: 5 },
+            { question: "√676", answer: 26 }, { question: "7/7", answer: 1 }, { question: "√81", answer: 9 }, { question: "15x4", answer: 60 }, { question: "62-57", answer: 5 },
+            { question: "48/16", answer: 3 }, { question: "√64", answer: 8 }, { question: "√841", answer: 29 }, { question: "√9", answer: 3 }, { question: "6x19", answer: 114 },
+            { question: "√900", answer: 30 }, { question: "√529", answer: 23 }, { question: "81/9", answer: 9 }, { question: "√256", answer: 16 }, { question: "86-37", answer: 49 },
+            { question: "90/10", answer: 9 }, { question: "10x8", answer: 80 }, { question: "94-66", answer: 28 }, { question: "89-13", answer: 76 }, { question: "85-46", answer: 39 },
+            { question: "96-25", answer: 71 }, { question: "√324", answer: 18 }, { question: "36/18", answer: 2 }, { question: "√49", answer: 7 }, { question: "72+54", answer: 126 },
+            { question: "81-14", answer: 67 }, { question: "65-50", answer: 15 }, { question: "5+89", answer: 94 }, { question: "√676", answer: 26 }, { question: "90/9", answer: 10 },
+            { question: "55-33", answer: 22 }, { question: "87-69", answer: 18 }, { question: "18+42", answer: 60 }, { question: "67-66", answer: 1 }, { question: "19/19", answer: 1 },
+            { question: "18x13", answer: 234 }, { question: "√529", answer: 23 }, { question: "56/8", answer: 7 }, { question: "153/17", answer: 9 }, { question: "63/9", answer: 7 },
+            { question: "16x16", answer: 256 }, { question: "82-22", answer: 60 }, { question: "114/19", answer: 6 }, { question: "67-15", answer: 52 }, { question: "10x2", answer: 20 },
+            { question: "8/8", answer: 1 }, { question: "35/5", answer: 7 }, { question: "72-68", answer: 4 }, { question: "70/14", answer: 5 }, { question: "√400", answer: 20 },
+            { question: "56/14", answer: 4 }, { question: "√16", answer: 4 }, { question: "52-35", answer: 17 }, { question: "60-4", answer: 56 }, { question: "69-8", answer: 61 },
+            { question: "58-41", answer: 17 }, { question: "12+35", answer: 47 }, { question: "1/1", answer: 1 }, { question: "√64", answer: 8 }, { question: "70/7", answer: 10 },
+            { question: "79-72", answer: 7 }, { question: "200/20", answer: 10 }, { question: "83+30", answer: 113 }, { question: "7x14", answer: 98 }, { question: "√484", answer: 22 },
+            { question: "15x12", answer: 180 }, { question: "27-21", answer: 6 }, { question: "96/12", answer: 8 }, { question: "√36", answer: 6 }, { question: "72/9", answer: 8 },
+            { question: "5x7", answer: 35 }, { question: "74-27", answer: 47 }, { question: "36/9", answer: 4 }, { question: "√784", answer: 28 }, { question: "51-11", answer: 40 },
+            { question: "11x10", answer: 110 }, { question: "65+50", answer: 115 }, { question: "46+99", answer: 145 }, { question: "√400", answer: 20 }, { question: "72/8", answer: 9 },
+            { question: "86-33", answer: 53 }, { question: "70/7", answer: 10 }, { question: "20/20", answer: 1 }, { question: "80/10", answer: 8 }, { question: "11+90", answer: 101 },
+            { question: "86+82", answer: 168 }, { question: "42/14", answer: 3 }, { question: "4x19", answer: 76 }, { question: "64-63", answer: 1 }, { question: "48/8", answer: 6 },
+            { question: "42/6", answer: 7 }, { question: "15x12", answer: 180 }, { question: "4+52", answer: 56 }, { question: "68+97", answer: 165 }, { question: "35-19", answer: 16 },
+            { question: "49+49", answer: 98 }, { question: "126/18", answer: 7 }, { question: "6/2", answer: 3 }, { question: "6x20", answer: 120 }, { question: "100/20", answer: 5 },
+            { question: "48/6", answer: 8 }, { question: "14x19", answer: 266 }, { question: "10x13", answer: 130 }, { question: "3x6", answer: 18 }, { question: "20+4", answer: 24 },
+            { question: "√729", answer: 27 }, { question: "√576", answer: 24 }, { question: "133/19", answer: 7 }, { question: "√36", answer: 6 }, { question: "6x10", answer: 60 },
+            { question: "100-49", answer: 51 }, { question: "51-49", answer: 2 }, { question: "99-5", answer: 94 }, { question: "16x11", answer: 176 }, { question: "√81", answer: 9 },
+            { question: "15x17", answer: 255 }, { question: "36+92", answer: 128 }, { question: "69+48", answer: 117 }, { question: "36/18", answer: 2 }, { question: "√961", answer: 31 },
+            { question: "7/1", answer: 7 }, { question: "90/10", answer: 9 }, { question: "√676", answer: 26 }, { question: "13x8", answer: 104 }, { question: "64/16", answer: 4 },
+            { question: "74+85", answer: 159 }, { question: "√324", answer: 18 }, { question: "12x15", answer: 180 }, { question: "7x20", answer: 140 }, { question: "99-69", answer: 30 },
+            { question: "1x10", answer: 10 }, { question: "82-50", answer: 32 }, { question: "87+60", answer: 147 }, { question: "71-14", answer: 57 }, { question: "66-9", answer: 57 },
+            { question: "83+30", answer: 113 }, { question: "67+62", answer: 129 }, { question: "√961", answer: 31 }, { question: "52+15", answer: 67 }, { question: "51-4", answer: 47 },
+            { question: "13x8", answer: 104 }, { question: "√196", answer: 14 }, { question: "33+11", answer: 44 }, { question: "39-19", answer: 20 }, { question: "33+90", answer: 123 },
+            { question: "85-48", answer: 37 }, { question: "22+31", answer: 53 }, { question: "57/19", answer: 3 }, { question: "8x12", answer: 96 }, { question: "58+70", answer: 128 },
+            { question: "54-34", answer: 20 }, { question: "97+67", answer: 164 }, { question: "20x17", answer: 340 }, { question: "84-84", answer: 0 }, { question: "20/2", answer: 10 },
+            { question: "91-7", answer: 84 }, { question: "50/5", answer: 10 }, { question: "62-38", answer: 24 }, { question: "18x8", answer: 144 }, { question: "10x2", answer: 20 },
+            { question: "5x3", answer: 15 }, { question: "18x1", answer: 18 }, { question: "55+33", answer: 88 }, { question: "82-41", answer: 41 }, { question: "72-35", answer: 37 },
+            { question: "40/5", answer: 8 }, { question: "71-52", answer: 19 }, { question: "√144", answer: 12 }, { question: "3x16", answer: 48 }, { question: "65+39", answer: 104 },
+            { question: "7+40", answer: 47 }, { question: "15x13", answer: 195 }, { question: "15+33", answer: 48 }, { question: "16x17", answer: 272 }, { question: "√625", answer: 25 },
+            { question: "98-73", answer: 25 }, { question: "180/18", answer: 10 }, { question: "42-35", answer: 7 }, { question: "√25", answer: 5 }, { question: "20x11", answer: 220 },
+            { question: "190/19", answer: 10 }, { question: "11x4", answer: 44 }, { question: "11x15", answer: 165 }, { question: "71+80", answer: 151 }, { question: "92-33", answer: 59 },
+            { question: "51+76", answer: 127 }, { question: "8x5", answer: 40 }, { question: "97+96", answer: 193 }, { question: "25+32", answer: 57 }, { question: "19/19", answer: 1 },
+            { question: "2+27", answer: 29 }, { question: "79-59", answer: 20 }, { question: "16x15", answer: 240 }, { question: "14x10", answer: 140 }, { question: "97-79", answer: 18 },
+            { question: "84/14", answer: 6 }, { question: "√225", answer: 15 }, { question: "98-73", answer: 25 }, { question: "22+81", answer: 103 }, { question: "√625", answer: 25 },
+            { question: "√9", answer: 3 }, { question: "28+3", answer: 31 }, { question: "48/6", answer: 8 }, { question: "10x17", answer: 170 }, { question: "98-61", answer: 37 },
+            { question: "99-39", answer: 60 }, { question: "36/12", answer: 3 }, { question: "√484", answer: 22 }, { question: "√784", answer: 28 }, { question: "12x6", answer: 72 },
+            { question: "11x4", answer: 44 }, { question: "4/4", answer: 1 }, { question: "5+82", answer: 87 }, { question: "√676", answer: 26 }, { question: "48/16", answer: 3 },
+            { question: "26-22", answer: 4 }, { question: "39+71", answer: 110 }, { question: "97-77", answer: 20 }, { question: "14/2", answer: 7 }, { question: "13x15", answer: 195 },
+            { question: "20x10", answer: 200 }, { question: "√25", answer: 5 }, { question: "90-17", answer: 73 }, { question: "√64", answer: 8 }, { question: "94-4", answer: 90 },
+            { question: "87-86", answer: 1 }, { question: "√64", answer: 8 }, { question: "62+25", answer: 87 }, { question: "93-11", answer: 82 }, { question: "11x14", answer: 154 },
+            { question: "170/17", answer: 10 }, { question: "21+50", answer: 71 }, { question: "24+82", answer: 106 }, { question: "√676", answer: 26 }, { question: "120/20", answer: 6 },
+            { question: "√81", answer: 9 }, { question: "√625", answer: 25 }, { question: "97-39", answer: 58 }, { question: "100-29", answer: 71 }, { question: "29+20", answer: 49 },
+            { question: "9x18", answer: 162 }, { question: "45/9", answer: 5 }, { question: "√49", answer: 7 }, { question: "84+97", answer: 181 }, { question: "16/4", answer: 4 },
+            { question: "10x13", answer: 130 }, { question: "11x9", answer: 99 }, { question: "15x17", answer: 255 }, { question: "37+99", answer: 136 }, { question: "105/15", answer: 7 },
+            { question: "√100", answer: 10 }, { question: "√225", answer: 15 }, { question: "22/11", answer: 2 }, { question: "7x15", answer: 105 }, { question: "50/10", answer: 5 },
+            { question: "56/8", answer: 7 }, { question: "72/12", answer: 6 }, { question: "43-5", answer: 38 }, { question: "13x12", answer: 156 }, { question: "1x13", answer: 13 },
+            { question: "21+23", answer: 44 }, { question: "4x16", answer: 64 }, { question: "100/10", answer: 10 }, { question: "94-61", answer: 33 }, { question: "√576", answer: 24 },
+            { question: "58+43", answer: 101 }, { question: "46-28", answer: 18 }, { question: "4x20", answer: 80 }, { question: "46-42", answer: 4 }, { question: "35/5", answer: 7 },
+            { question: "√256", answer: 16 }, { question: "13x15", answer: 195 }, { question: "1+33", answer: 34 }, { question: "18x17", answer: 306 }, { question: "19x5", answer: 95 },
+            { question: "66-53", answer: 13 }, { question: "9x17", answer: 153 }, { question: "10x8", answer: 80 }, { question: "70+77", answer: 147 }, { question: "8+100", answer: 108 },
+            { question: "12+15", answer: 27 }, { question: "68+62", answer: 130 }, { question: "52/13", answer: 4 }, { question: "61-19", answer: 42 }, { question: "√784", answer: 28 },
+            { question: "58-32", answer: 26 }, { question: "√324", answer: 18 }, { question: "3x13", answer: 39 }, { question: "42/7", answer: 6 }, { question: "13+1", answer: 14 },
+            { question: "√36", answer: 6 }, { question: "√784", answer: 28 }, { question: "32+62", answer: 94 }, { question: "19x7", answer: 133 }, { question: "√121", answer: 11 },
+            { question: "89+2", answer: 91 }, { question: "5/5", answer: 1 }, { question: "√900", answer: 30 }, { question: "39-6", answer: 33 }, { question: "171/19", answer: 9 },
+            { question: "48/12", answer: 4 }, { question: "13x15", answer: 195 }, { question: "√484", answer: 22 }, { question: "√729", answer: 27 }, { question: "14x10", answer: 140 },
+            { question: "85-5", answer: 80 }, { question: "24/6", answer: 4 }, { question: "1+16", answer: 17 }, { question: "20x18", answer: 360 }, { question: "90-74", answer: 16 },
+            { question: "200/20", answer: 10 }, { question: "67+73", answer: 140 }, { question: "51-43", answer: 8 }, { question: "49-23", answer: 26 }, { question: "112/16", answer: 7 },
+            { question: "√25", answer: 5 }, { question: "93+76", answer: 169 }, { question: "57-24", answer: 33 }, { question: "√25", answer: 5 }, { question: "96/12", answer: 8 },
+            { question: "64/8", answer: 8 }, { question: "99+33", answer: 132 }, { question: "96-16", answer: 80 }, { question: "√16", answer: 4 }, { question: "16/16", answer: 1 },
+            { question: "24/3", answer: 8 }, { question: "3/1", answer: 3 }, { question: "19x9", answer: 171 }, { question: "2x18", answer: 36 }, { question: "√81", answer: 9 },
+            { question: "119/17", answer: 7 }, { question: "96-90", answer: 6 }, { question: "9x10", answer: 90 }, { question: "25+44", answer: 69 }, { question: "7x8", answer: 56 },
+            { question: "√121", answer: 11 }, { question: "32/4", answer: 8 }, { question: "136/17", answer: 8 }, { question: "11x20", answer: 220 }, { question: "√144", answer: 12 },
+            { question: "9x9", answer: 81 }, { question: "52-22", answer: 30 }, { question: "32+88", answer: 120 }, { question: "2x9", answer: 18 }, { question: "20/10", answer: 2 },
+            { question: "71-37", answer: 34 }, { question: "17-9", answer: 8 }, { question: "√121", answer: 11 }, { question: "√289", answer: 17 }, { question: "5x17", answer: 85 },
+            { question: "64-12", answer: 52 }, { question: "10x14", answer: 140 }, { question: "70/10", answer: 7 }, { question: "44/11", answer: 4 }, { question: "7+81", answer: 88 },
+            { question: "19x18", answer: 342 }, { question: "180/18", answer: 10 }, { question: "54/18", answer: 3 }, { question: "21/7", answer: 3 }, { question: "√49", answer: 7 },
+            { question: "56/7", answer: 8 }, { question: "8x7", answer: 56 }, { question: "56+28", answer: 84 }, { question: "48/16", answer: 3 }, { question: "51+27", answer: 78 },
+            { question: "78+17", answer: 95 }, { question: "16x8", answer: 128 }, { question: "45/9", answer: 5 }, { question: "√900", answer: 30 }, { question: "82-62", answer: 20 },
+            { question: "46+55", answer: 101 }, { question: "67-39", answer: 28 }, { question: "65-1", answer: 64 }, { question: "11x9", answer: 99 }, { question: "12/4", answer: 3 },
+            { question: "√676", answer: 26 }, { question: "√225", answer: 15 }, { question: "36/18", answer: 2 }, { question: "16x19", answer: 304 }, { question: "8x7", answer: 56 },
+            { question: "9x15", answer: 135 }, { question: "40/20", answer: 2 }, { question: "√256", answer: 16 }, { question: "3/1", answer: 3 }, { question: "√441", answer: 21 },
+            { question: "58-11", answer: 47 }, { question: "9x15", answer: 135 }, { question: "√676", answer: 26 }, { question: "160/20", answer: 8 }, { question: "9+5", answer: 14 },
+            { question: "94+34", answer: 128 }, { question: "11x5", answer: 55 }, { question: "108/12", answer: 9 }, { question: "78-66", answer: 12 }, { question: "16x17", answer: 272 },
+            { question: "44+46", answer: 90 }, { question: "√36", answer: 6 }, { question: "74+9", answer: 83 }, { question: "40/10", answer: 4 }, { question: "71-27", answer: 44 },
+            { question: "√841", answer: 29 }, { question: "20+92", answer: 112 }, { question: "18x8", answer: 144 }, { question: "√100", answer: 10 }, { question: "80/20", answer: 4 },
+            { question: "11x3", answer: 33 }, { question: "2x10", answer: 20 }, { question: "8+8", answer: 16 }, { question: "√16", answer: 4 }, { question: "30/5", answer: 6 },
+            { question: "10x19", answer: 190 }, { question: "76+18", answer: 94 }, { question: "8/8", answer: 1 }, { question: "65-22", answer: 43 }, { question: "66-12", answer: 54 },
+            { question: "√225", answer: 15 }, { question: "47-36", answer: 11 }, { question: "83-60", answer: 23 }, { question: "18x5", answer: 90 }, { question: "17-12", answer: 5 },
+            { question: "√625", answer: 25 }, { question: "99+6", answer: 105 }, { question: "58+33", answer: 91 }, { question: "74+95", answer: 169 }, { question: "19+63", answer: 82 },
+            { question: "√324", answer: 18 }, { question: "√900", answer: 30 }, { question: "50-47", answer: 3 }, { question: "112/16", answer: 7 }, { question: "28-13", answer: 15 },
+            { question: "32-30", answer: 2 }, { question: "12x10", answer: 120 }, { question: "√441", answer: 21 }, { question: "96+4", answer: 100 }, { question: "40/5", answer: 8 },
+            { question: "√144", answer: 12 }, { question: "126/18", answer: 7 }, { question: "32+82", answer: 114 }, { question: "√529", answer: 23 }, { question: "69-43", answer: 26 },
+            { question: "5x8", answer: 40 }, { question: "√841", answer: 29 }, { question: "65-44", answer: 21 }, { question: "√324", answer: 18 }, { question: "17x1", answer: 17 },
+            { question: "26+94", answer: 120 }, { question: "100-38", answer: 62 }, { question: "62-50", answer: 12 }, { question: "10x13", answer: 130 }, { question: "√49", answer: 7 },
+            { question: "53-42", answer: 11 }, { question: "23-18", answer: 5 }, { question: "105/15", answer: 7 }, { question: "108/12", answer: 9 }, { question: "√36", answer: 6 },
+            { question: "59-34", answer: 25 }, { question: "37+10", answer: 47 }, { question: "83+95", answer: 178 }, { question: "24+73", answer: 97 }, { question: "120/15", answer: 8 },
+            { question: "√625", answer: 25 }, { question: "28-10", answer: 18 }, { question: "8/1", answer: 8 }, { question: "100/20", answer: 5 }, { question: "7/7", answer: 1 },
+            { question: "85/17", answer: 5 }, { question: "42-26", answer: 16 }, { question: "√25", answer: 5 }, { question: "√324", answer: 18 }, { question: "√49", answer: 7 },
+            { question: "5x3", answer: 15 }, { question: "√361", answer: 19 }, { question: "48/8", answer: 6 }, { question: "2/1", answer: 2 }, { question: "50+34", answer: 84 },
+            { question: "46-7", answer: 39 }, { question: "2x12", answer: 24 }, { question: "36-28", answer: 8 }, { question: "√729", answer: 27 }, { question: "16+27", answer: 43 },
+            { question: "83-63", answer: 20 }, { question: "67+22", answer: 89 }, { question: "144/16", answer: 9 }, { question: "√676", answer: 26 }, { question: "√25", answer: 5 },
+            { question: "35+80", answer: 115 }, { question: "14x6", answer: 84 }, { question: "√400", answer: 20 }, { question: "72/8", answer: 9 }, { question: "√841", answer: 29 },
+            { question: "16x15", answer: 240 }, { question: "11/11", answer: 1 }, { question: "√676", answer: 26 }, { question: "91-5", answer: 86 }, { question: "86+96", answer: 182 },
+            { question: "9x12", answer: 108 }, { question: "√900", answer: 30 }, { question: "180/18", answer: 10 }, { question: "20x5", answer: 100 }, { question: "92-58", answer: 34 },
+            { question: "74+67", answer: 141 }, { question: "√961", answer: 31 }, { question: "√49", answer: 7 }, { question: "91/13", answer: 7 }, { question: "100-35", answer: 65 },
+            { question: "1/1", answer: 1 }, { question: "72-32", answer: 40 }, { question: "20/4", answer: 5 }, { question: "88-11", answer: 77 }, { question: "86-68", answer: 18 },
+            { question: "9x4", answer: 36 }, { question: "71-56", answer: 15 }, { question: "85+22", answer: 107 }, { question: "91+92", answer: 183 }, { question: "76+45", answer: 121 },
+            { question: "√784", answer: 28 }, { question: "47-16", answer: 31 }, { question: "16x9", answer: 144 }, { question: "74-6", answer: 68 }, { question: "3x19", answer: 57 },
+            { question: "67-15", answer: 52 }, { question: "10x3", answer: 30 }, { question: "39+78", answer: 117 }, { question: "45/15", answer: 3 }, { question: "√729", answer: 27 },
+            { question: "6-4", answer: 2 }, { question: "√16", answer: 4 }, { question: "11x9", answer: 99 }, { question: "44+19", answer: 63 }, { question: "√484", answer: 22 },
+            { question: "95+41", answer: 136 }, { question: "99-33", answer: 66 }, { question: "83-54", answer: 29 }, { question: "18x2", answer: 36 }, { question: "32+98", answer: 130 },
+            { question: "85-83", answer: 2 }, { question: "√961", answer: 31 }, { question: "3x12", answer: 36 }, { question: "61+77", answer: 138 }, { question: "√676", answer: 26 },
+            { question: "√16", answer: 4 }, { question: "47+34", answer: 81 }, { question: "144/18", answer: 8 }, { question: "81+93", answer: 174 }, { question: "45-41", answer: 4 },
+            { question: "69-13", answer: 56 }, { question: "114/19", answer: 6 }, { question: "18x13", answer: 234 }, { question: "44+7", answer: 51 }, { question: "3/1", answer: 3 },
+            { question: "√81", answer: 9 }, { question: "45-22", answer: 23 }, { question: "19x10", answer: 190 }, { question: "90+24", answer: 114 }, { question: "11x5", answer: 55 },
+            { question: "10x7", answer: 70 }, { question: "9+70", answer: 79 }, { question: "√121", answer: 11 }, { question: "79+14", answer: 93 }, { question: "10/2", answer: 5 },
+            { question: "5x10", answer: 50 }, { question: "√400", answer: 20 }, { question: "84/14", answer: 6 }, { question: "5x7", answer: 35 }, { question: "86-66", answer: 20 },
+            { question: "90/18", answer: 5 }, { question: "88+67", answer: 155 }, { question: "27-6", answer: 21 }, { question: "36/4", answer: 9 }, { question: "55-42", answer: 13 },
+            { question: "√25", answer: 5 }, { question: "96-27", answer: 69 }, { question: "14x5", answer: 70 }, { question: "√121", answer: 11 }, { question: "1x19", answer: 19 },
+            { question: "√169", answer: 13 }, { question: "7x12", answer: 84 }, { question: "34-30", answer: 4 }, { question: "24/8", answer: 3 }, { question: "88-59", answer: 29 },
+            { question: "75+63", answer: 138 }, { question: "83-63", answer: 20 }, { question: "12x20", answer: 240 }, { question: "√484", answer: 22 }, { question: "13x4", answer: 52 },
+            { question: "17x12", answer: 204 }, { question: "√400", answer: 20 }, { question: "87+32", answer: 119 }, { question: "42/6", answer: 7 }, { question: "92-89", answer: 3 },
+            { question: "61+84", answer: 145 }, { question: "9x12", answer: 108 }, { question: "133/19", answer: 7 }, { question: "43-14", answer: 29 }, { question: "4x1", answer: 4 },
+            { question: "49-27", answer: 22 }, { question: "86+25", answer: 111 }, { question: "7x5", answer: 35 }, { question: "63-40", answer: 23 }, { question: "14-1", answer: 13 },
+            { question: "44-44", answer: 0 }, { question: "√289", answer: 17 }, { question: "19x5", answer: 95 }, { question: "45+88", answer: 133 }, { question: "36-31", answer: 5 },
+            { question: "18+61", answer: 79 }, { question: "82-62", answer: 20 }, { question: "92-72", answer: 20 }, { question: "98-26", answer: 72 }, { question: "5+28", answer: 33 },
+            { question: "20/20", answer: 1 }, { question: "94-2", answer: 92 }, { question: "32/8", answer: 4 }, { question: "89-82", answer: 7 }, { question: "√36", answer: 6 },
+            { question: "√256", answer: 16 }, { question: "38+71", answer: 109 }, { question: "72+96", answer: 168 }, { question: "6x6", answer: 36 }, { question: "√324", answer: 18 },
+            { question: "15-12", answer: 3 }, { question: "82-3", answer: 79 }, { question: "74+87", answer: 161 }, { question: "36+86", answer: 122 }, { question: "√784", answer: 28 },
+            { question: "√25", answer: 5 }, { question: "94-1", answer: 93 }, { question: "81-78", answer: 3 }, { question: "33/11", answer: 3 }, { question: "16x1", answer: 16 },
+            { question: "12x3", answer: 36 }, { question: "20x5", answer: 100 }, { question: "84+83", answer: 167 }, { question: "√784", answer: 28 }, { question: "78-30", answer: 48 },
+            { question: "√196", answer: 14 }, { question: "7x5", answer: 35 }, { question: "√169", answer: 13 }, { question: "34+37", answer: 71 }, { question: "√121", answer: 11 },
+            { question: "6x5", answer: 30 }, { question: "7x20", answer: 140 }, { question: "√900", answer: 30 }, { question: "3x8", answer: 24 }, { question: "√144", answer: 12 },
+            { question: "83-64", answer: 19 }, { question: "11x16", answer: 176 }, { question: "57+33", answer: 90 }, { question: "√225", answer: 15 }, { question: "98-77", answer: 21 },
+            { question: "66+11", answer: 77 }, { question: "√225", answer: 15 }, { question: "87+77", answer: 164 }, { question: "45/15", answer: 3 }, { question: "72/9", answer: 8 },
+            { question: "94-59", answer: 35 }, { question: "170/17", answer: 10 }, { question: "36/18", answer: 2 }, { question: "13-1", answer: 12 }, { question: "√324", answer: 18 },
+            { question: "72+96", answer: 168 }, { question: "33+63", answer: 96 }, { question: "24/12", answer: 2 }, { question: "8x6", answer: 48 }, { question: "√625", answer: 25 },
+            { question: "65-45", answer: 20 }, { question: "91/13", answer: 7 }, { question: "160/20", answer: 8 }, { question: "3x1", answer: 3 }, { question: "68-31", answer: 37 },
+            { question: "15x11", answer: 165 }, { question: "32+88", answer: 120 }, { question: "62-8", answer: 54 }, { question: "√100", answer: 10 }, { question: "√4", answer: 2 },
+            { question: "22-20", answer: 2 }, { question: "√441", answer: 21 }, { question: "90-9", answer: 81 }, { question: "17x8", answer: 136 }, { question: "160/20", answer: 8 },
+            { question: "63-35", answer: 28 }, { question: "19x20", answer: 380 }, { question: "20x2", answer: 40 }, { question: "17x10", answer: 170 }, { question: "13x16", answer: 208 },
+            { question: "36/18", answer: 2 }, { question: "21/3", answer: 7 }, { question: "180/18", answer: 10 }, { question: "53+61", answer: 114 }, { question: "54/6", answer: 9 },
+            { question: "8/8", answer: 1 }, { question: "16x1", answer: 16 }, { question: "14+70", answer: 84 }, { question: "15x20", answer: 300 }, { question: "3x4", answer: 12 },
+            { question: "70+39", answer: 109 }, { question: "10/10", answer: 1 }, { question: "11x5", answer: 55 }, { question: "24/3", answer: 8 }, { question: "√625", answer: 25 },
+            { question: "76+100", answer: 176 }, { question: "98+80", answer: 178 }, { question: "99-35", answer: 64 }, { question: "√841", answer: 29 }, { question: "√729", answer: 27 },
+            { question: "119/17", answer: 7 }, { question: "√81", answer: 9 }, { question: "90/18", answer: 5 }, { question: "60/10", answer: 6 }, { question: "30/6", answer: 5 },
+            { question: "57+6", answer: 63 }, { question: "60+9", answer: 69 }, { question: "1x13", answer: 13 }, { question: "4x1", answer: 4 }, { question: "81/9", answer: 9 },
+            { question: "14x9", answer: 126 }, { question: "56+89", answer: 145 }, { question: "32+95", answer: 127 }, { question: "90/18", answer: 5 }, { question: "90/9", answer: 10 },
+            { question: "92+61", answer: 153 }, { question: "√784", answer: 28 }, { question: "√784", answer: 28 }, { question: "77+66", answer: 143 }, { question: "87-16", answer: 71 },
+            { question: "180/20", answer: 9 }, { question: "61+4", answer: 65 }, { question: "5x16", answer: 80 }, { question: "√400", answer: 20 }, { question: "√9", answer: 3 },
+            { question: "8/2", answer: 4 }, { question: "22+20", answer: 42 }, { question: "√256", answer: 16 }, { question: "65+28", answer: 93 }, { question: "86-63", answer: 23 },
+            { question: "42-38", answer: 4 }, { question: "√961", answer: 31 }, { question: "8/4", answer: 2 }
+        ];
+
+        // --- GAME STATE ---
+        let gameState = { phase: 'menu' }; // Initialize with a default phase
+
+        // --- THREE.JS SETUP ---
+        let scene, camera, renderer, raycaster, mouse, plane;
+        let gameObjects = { cards: [], choices: [] };
+        const clock = new THREE.Clock();
+        let draggedObject = null;
+
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('renderer-canvas'), antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            scene.add(new THREE.AmbientLight(0x606080, 2.5));
+            const pointLight = new THREE.PointLight(0xffffff, 1.8, 200);
+            pointLight.position.set(0, 10, 15);
+            scene.add(pointLight);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            plane = new THREE.Plane();
+
+            const starGeometry = new THREE.BufferGeometry();
+            const starVertices = [];
+            for (let i = 0; i < 10000; i++) {
+                const x = (Math.random() - 0.5) * 2000;
+                const y = (Math.random() - 0.5) * 2000;
+                const z = (Math.random() - 0.5) * 2000;
+                starVertices.push(x, y, z);
+            }
+            starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+            const starMaterial = new THREE.PointsMaterial({ color: 0x888888, size: 0.7 });
+            const stars = new THREE.Points(starGeometry, starMaterial);
+            scene.add(stars);
+
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('pointerdown', onPointerDown);
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+            animate();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            
+            gameObjects.cards.forEach(card => {
+                if (card.isAnimating) {
+                    card.rotation.y = THREE.MathUtils.lerp(card.rotation.y, card.targetRotation, 0.1);
+                    if (Math.abs(card.rotation.y - card.targetRotation) < 0.01) {
+                        card.rotation.y = card.targetRotation;
+                        card.isAnimating = false;
+                    }
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        // --- HELPER FUNCTIONS ---
+        const shuffleArray = (array) => {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        };
+
+        const showScreen = (screenId) => {
+            Object.values(screens).forEach(screen => screen.classList.remove('active'));
+            if (screens[screenId]) screens[screenId].classList.add('active');
+        };
+
+        const openModal = (modalElement) => {
+            closeAllModals();
+            modalElement.classList.remove('hidden');
+        };
+
+        const closeAllModals = () => {
+            allModals.forEach(modal => modal.classList.add('hidden'));
+        };
+
+        const getTimeLimit = (mode, size, difficulty) => {
+            const timeMap = {
+                name: { 8: { easy: 30, medium: 20, hard: 15 }, 12: { easy: 50, medium: 40, hard: 30 }, 16: { easy: 70, medium: 50, hard: 35 } },
+                math: { 8: { easy: 60, medium: 40, hard: 30 }, 12: { easy: 100, medium: 80, hard: 60 }, 16: { easy: 140, medium: 100, hard: 70 } }
+            };
+            return timeMap[mode][size][difficulty];
+        };
+
+        // --- TIMER LOGIC ---
+        const startTimer = (duration, onEnd) => {
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            gameState.timeLeft = duration;
+            gameState.timeLimit = duration;
+            updateTimerDisplay();
+            
+            gameState.timerInterval = setInterval(() => {
+                if (gameState.isPaused) return;
+                gameState.timeLeft--;
+                updateTimerDisplay();
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timerInterval);
+                    onEnd();
+                }
+            }, 1000);
+        };
+        
+        const stopTimer = () => {
+             if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+             }
+        };
+
+        const updateTimerDisplay = () => {
+            timerText.textContent = `Time: ${gameState.timeLeft}s`;
+            scoreText.textContent = `Score: ${gameState.score}`;
+        };
+
+        // --- GAME INITIALIZATION ---
+        const initGame = () => {
+            closeAllModals();
+            stopTimer();
+            gameState = {
+                mode: gameModeSelect.value,
+                boardSize: parseInt(boardSizeSelect.value),
+                difficulty: difficultySelect.value,
+                score: 0,
+                correctMatches: 0,
+                boardData: [],
+                choicesPool: [],
+                timerInterval: null,
+                timeLimit: 0,
+                timeLeft: 0,
+                isPaused: false,
+                phase: 'setup',
+            };
+            gameState.timeLimit = getTimeLimit(gameState.mode, gameState.boardSize, gameState.difficulty);
+            gameState.timeLeft = gameState.timeLimit;
+            updateTimerDisplay();
+            screens.inGameHud.classList.remove('active');
+
+            prepareMemorizationPhase();
+        };
+
+        // --- UNIFIED GAME FLOW ---
+        const prepareMemorizationPhase = () => {
+            clearScene();
+            messageArea.textContent = '';
+
+            if (gameState.mode === 'name') {
+                const shuffledNames = shuffleArray([...namePool]);
+                const gameData = shuffledNames.slice(0, gameState.boardSize);
+                gameState.boardData = gameData.map((val, i) => ({ id: i, value: val, matched: false }));
+                gameState.choicesPool = shuffleArray([...gameData]);
+            } else { 
+                const shuffledMath = shuffleArray([...mathPool]);
+                const gameData = shuffledMath.slice(0, gameState.boardSize);
+                gameState.boardData = gameData.map((item, i) => ({ id: i, question: item.question, value: item.answer, matched: false }));
+                const correctAnswers = gameData.map(p => p.answer);
+                gameState.choicesPool = shuffleArray([...correctAnswers]);
+            }
+
+            create3DGameBoard();
+            showScreen('preGamePrompt');
+        };
+
+        const startMemorizationPhase = () => {
+            showScreen('inGameHud');
+            gameState.phase = 'memorizing';
+            messageArea.textContent = 'Memorize!';
+            
+            gameObjects.cards.forEach(card => {
+                const boardItem = gameState.boardData.find(item => item.id === card.userData.id);
+                const text = gameState.mode === 'math' ? boardItem.question : boardItem.value;
+                updateCardFace(card, 'back', text);
+                flipCard(card, true);
+            });
+
+            startTimer(gameState.timeLimit, () => {
+                gameState.phase = 'answering';
+                messageArea.textContent = 'Match the answers!';
+                gameObjects.cards.forEach(card => {
+                    if (!card.userData.locked) {
+                        flipCard(card, false);
+                    }
+                });
+                create3DChoices();
+            });
+        };
+
+        // --- 3D OBJECT CREATION ---
+        function createTextTexture(text, width, height, options = {}) {
+            const {
+                color = '#ffffff',
+                bgColor = '#3c4a5e',
+                fontSizeRatio = 8,
+                fontFamily = "'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif"
+            } = options;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext('2d');
+            
+            context.fillStyle = bgColor;
+            context.fillRect(0, 0, width, height);
+            
+            const fontSize = width / fontSizeRatio;
+            context.font = `bold ${fontSize}px ${fontFamily}`;
+            context.fillStyle = color;
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+
+            context.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            context.shadowBlur = 8;
+            context.shadowOffsetX = 4;
+            context.shadowOffsetY = 4;
+            
+            const words = String(text).split(' ');
+            let line = '';
+            const lineHeight = fontSize;
+            let y = height / 2;
+            
+            const totalLines = words.reduce((acc, word) => {
+                let testLine = acc.lastLine + word + ' ';
+                if(context.measureText(testLine).width > width * 0.9 && acc.lastLine !== '') {
+                    acc.count++;
+                    acc.lastLine = word + ' ';
+                } else {
+                    acc.lastLine = testLine;
+                }
+                return acc;
+            }, { count: 1, lastLine: '' }).count;
+
+            y = y - (lineHeight * (totalLines - 1) / 2);
+
+            for(let n = 0; n < words.length; n++) {
+                let testLine = line + words[n] + ' ';
+                if (context.measureText(testLine).width > width * 0.9 && n > 0) {
+                    context.fillText(line.trim(), width / 2, y);
+                    line = words[n] + ' ';
+                    y += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            context.fillText(line.trim(), width / 2, y);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function updateCardFace(card, face, text) {
+            const options = { fontFamily: "'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif" };
+            const texture = createTextTexture(String(text), 256, 336, options);
+            const materialIndex = face === 'front' ? 4 : 5;
+            card.material[materialIndex].map = texture;
+            card.material[materialIndex].needsUpdate = true;
+        }
+
+        function create3DGameBoard() {
+            const numCards = gameState.boardSize;
+            const isMobile = window.innerWidth < 768;
+            const cols = isMobile && numCards > 8 ? 3 : 4;
+            const rows = Math.ceil(numCards / cols);
+            const cardWidth = 3.5;
+            const cardHeight = cardWidth * 1.33;
+            const spacing = cardWidth + 1.0;
+            
+            for (let i = 0; i < numCards; i++) {
+                const row = Math.floor(i / cols);
+                const col = i % cols;
+                
+                const geometry = new THREE.BoxGeometry(cardWidth, cardHeight, 0.2);
+                const materials = [
+                    new THREE.MeshStandardMaterial({ color: 0x334155 }), new THREE.MeshStandardMaterial({ color: 0x334155 }),
+                    new THREE.MeshStandardMaterial({ color: 0x334155 }), new THREE.MeshStandardMaterial({ color: 0x334155 }),
+                    new THREE.MeshStandardMaterial({ map: createTextTexture(String(i + 1), 256, 336, { color: '#00d4ff', bgColor: '#1e293b' }) }),
+                    new THREE.MeshStandardMaterial({ color: 0x475569 }),
+                ];
+
+                const card = new THREE.Mesh(geometry, materials);
+                card.position.x = (col - (cols - 1) / 2) * spacing;
+                card.position.y = (-(row - (rows - 1) / 2)) * spacing;
+                card.userData = { id: i, type: 'card', locked: false };
+                scene.add(card);
+                gameObjects.cards.push(card);
+            }
+            
+            const boardWidth = cols * spacing;
+            const boardHeight = rows * spacing;
+            const fov = camera.fov * (Math.PI / 180);
+            
+            const distHeight = boardHeight / (2 * Math.tan(fov / 2));
+            const distWidth = boardWidth / (2 * Math.tan(fov / 2) * camera.aspect);
+            
+            camera.position.z = Math.max(distHeight, distWidth) + 4;
+        }
+        
+        function create3DChoices() {
+            const choicesToDisplay = gameState.choicesPool.slice(0, 3);
+            const spacing = 4;
+            
+            gameObjects.choices.forEach(choice => scene.remove(choice));
+            gameObjects.choices = [];
+
+            choicesToDisplay.forEach((value, i) => {
+                const geometry = new THREE.BoxGeometry(3, 1.2, 0.2);
+                const material = new THREE.MeshStandardMaterial({ 
+                    map: createTextTexture(String(value), 1024, 512, {
+                        color: '#ffffff', 
+                        bgColor: '#4a5568',
+                        fontSizeRatio: 5,
+                    }) 
+                });
+                const choice = new THREE.Mesh(geometry, material);
+                
+                choice.position.y = - (camera.position.z * 0.4); 
+                choice.position.x = (i - 1) * spacing;
+                choice.position.z = 1;
+                
+                choice.userData = { value: value, type: 'choice', originalPosition: choice.position.clone() };
+                scene.add(choice);
+                gameObjects.choices.push(choice);
+            });
+        }
+
+        function flipCard(card, flipToBack) {
+            card.targetRotation = flipToBack ? Math.PI : 0;
+            card.isAnimating = true;
+        }
+
+        function clearScene() {
+            gameObjects.cards.forEach(obj => scene.remove(obj));
+            gameObjects.choices.forEach(obj => scene.remove(obj));
+            gameObjects = { cards: [], choices: [] };
+        }
+
+        // --- INTERACTION LOGIC ---
+        function getEventCoordinates(event) {
+            if (event.changedTouches && event.changedTouches.length) {
+                return event.changedTouches[0];
+            }
+            return event;
+        }
+
+        function onPointerDown(event) {
+            // BUG FIX: The condition now correctly checks if we are in the 'answering' phase.
+            // This prevents event.preventDefault() from firing on the main menu or other screens,
+            // which was blocking the 'click' events on UI buttons.
+            if (gameState.isPaused || gameState.phase !== 'answering') return;
+            event.preventDefault();
+
+            const coords = getEventCoordinates(event);
+            mouse.x = (coords.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = - (coords.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(gameObjects.choices);
+
+            if (intersects.length > 0) {
+                draggedObject = intersects[0].object;
+                plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(plane.normal), draggedObject.position);
+                event.target.setPointerCapture(event.pointerId);
+            }
+        }
+
+        function onPointerMove(event) {
+            if (!draggedObject) return;
+            event.preventDefault();
+            
+            const coords = getEventCoordinates(event);
+            mouse.x = (coords.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = - (coords.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersection = new THREE.Vector3();
+            raycaster.ray.intersectPlane(plane, intersection);
+            draggedObject.position.copy(intersection);
+        }
+
+        function onPointerUp(event) {
+            if (!draggedObject) return;
+            
+            event.target.releasePointerCapture(event.pointerId);
+
+            const coords = getEventCoordinates(event);
+            mouse.x = (coords.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = - (coords.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(gameObjects.cards);
+
+            if (intersects.length > 0) {
+                const card = intersects[0].object;
+                handleDrop(card, draggedObject);
+            } else {
+                draggedObject.position.copy(draggedObject.userData.originalPosition);
+            }
+            draggedObject = null;
+        }
+
+        function handleDrop(card, choiceObject) {
+            const cardId = card.userData.id;
+            const boardItem = gameState.boardData.find(item => item.id === cardId);
+            const choiceValue = choiceObject.userData.value;
+            const isCorrect = String(boardItem.value) === String(choiceValue);
+
+            const index = gameState.choicesPool.findIndex(c => String(c) === String(choiceValue));
+            if (index > -1) {
+                gameState.choicesPool.splice(index, 1);
+            }
+
+            if (isCorrect) {
+                card.userData.locked = true;
+                gameState.score += 10;
+                gameState.correctMatches++;
+                updateTimerDisplay();
+                
+                const text = gameState.mode === 'math' ? `${boardItem.question}\n=\n${boardItem.value}` : boardItem.value;
+                updateCardFace(card, 'back', text);
+                flipCard(card, true);
+                
+                card.material[5] = new THREE.MeshStandardMaterial({ color: 0x22c55e, map: card.material[5].map });
+                
+            } else {
+                const initialX = card.position.x;
+                let t = 0;
+                function shake() {
+                    t += 0.1;
+                    card.position.x = initialX + Math.sin(t * 50) * 0.1;
+                    if (t < 0.5) requestAnimationFrame(shake);
+                    else card.position.x = initialX;
+                }
+                shake();
+            }
+
+            create3DChoices();
+
+            if (gameState.correctMatches === gameState.boardSize) {
+                endGame(true);
+            } else if (gameState.choicesPool.length === 0) {
+                endGame(false);
+            }
+        }
+
+        // --- END GAME & PAUSE LOGIC ---
+        const endGame = (isWin) => {
+            stopTimer();
+            // BUG FIX: Set phase to 'results' to disable game interactions.
+            gameState.phase = 'results';
+            const timeTaken = gameState.timeLimit - gameState.timeLeft;
+            
+            resultTitle.textContent = isWin ? "Victory!" : "Game Over";
+            resultMatches.textContent = `You matched ${gameState.correctMatches} out of ${gameState.boardSize} cards.`;
+            resultScore.textContent = `Final Score: ${gameState.score}`;
+            resultTime.textContent = `Memorization Time: ${timeTaken}s`;
+            
+            showScreen('results');
+        };
+
+        const handlePause = () => {
+            if (!gameState.timerInterval) return;
+            gameState.isPaused = true;
+            openModal(pauseModal);
+        };
+        
+        const handleResume = () => {
+            gameState.isPaused = false;
+            closeAllModals();
+        };
+
+        // --- EVENT LISTENERS ---
+        function addSafeEventListener(element, callback) {
+            element.addEventListener('click', (e) => {
+                callback();
+            });
+        }
+        
+        addSafeEventListener(startGameBtn, initGame);
+        addSafeEventListener(playAgainBtn, initGame);
+        addSafeEventListener(switchModeBtn, () => {
+            stopTimer();
+            clearScene();
+            // BUG FIX: Set phase to 'menu' to disable game interactions.
+            gameState.phase = 'menu';
+            showScreen('mainMenu');
+        });
+
+        addSafeEventListener(howToPlayBtn, () => openModal(howToPlayModal));
+        addSafeEventListener(aboutBtn, () => { window.location.href = 'index.html#info'; });
+        allModals.forEach(modal => {
+            const close = modal.querySelector('.close-btn');
+            if(close) addSafeEventListener(close, () => closeAllModals());
+        });
+        
+        addSafeEventListener(pauseBtn, handlePause);
+        addSafeEventListener(resumeBtn, handleResume);
+        addSafeEventListener(restartBtn, initGame);
+        addSafeEventListener(backToMenuBtn, () => {
+            closeAllModals();
+            stopTimer();
+            clearScene();
+            // BUG FIX: Set phase to 'menu' to disable game interactions.
+            gameState.phase = 'menu';
+            showScreen('mainMenu');
+        });
+
+        addSafeEventListener(readyBtn, startMemorizationPhase);
+
+        // --- INITIALIZE ---
+        initThree();
+    });
+    </script>
+</body>
+</html>
